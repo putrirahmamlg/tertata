@@ -1,0 +1,78 @@
+# 🌸 Tertata: Planner, Keuangan & Ibadah
+
+Aplikasi web (PWA) yang bisa di-install di HP seperti aplikasi biasa. Tampilannya mengikuti kepribadian pengguna.
+
+## Fitur versi 1.0
+- **Onboarding + kuis kepribadian** yang memilihkan 1 dari 7 tema: Soft Pastel, Minimalis, Dark Academia, Cute Kawaii, Earthy Boho, Ocean Calm, dan Midnight Focus
+- **Kustomisasi**: warna aksen, font, bentuk sudut, pola latar, serta susunan kartu beranda
+- **Keuangan**: catat pemasukan/pengeluaran, multi-dompet, kategori + budget bulanan dengan peringatan, grafik harian & donat kategori, target tabungan, dan ekspor CSV
+- **Scan nota hybrid**
+  - *Gratis*: OCR offline di HP (Tesseract), tanpa API key
+  - *Premium*: AI Gemini membaca toko, tanggal, total, dan rincian item. API key aman di server
+- **Mode pasangan (suami-istri)**: kode undangan, Dompet Bersama, target bersama, sinkron real-time, dan notifikasi saat pasangan mencatat. Dompet pribadi tetap privat
+- **Lisensi sekali bayar** (`lifetime`), dengan sistem langganan (`pro` + masa berlaku) yang sudah disiapkan
+- Bisa dibuka **offline**
+
+Fase berikutnya: 🕌 Tracking Ibadah → 📒 Planner & kanvas tulis tangan ala GoodNotes.
+
+---
+
+## Cara pakai cepat (Mode Lokal)
+Tanpa setup apa pun, aplikasi langsung bisa dipakai. Data tersimpan di HP saja, scan memakai OCR offline.
+
+## Setup lengkap (akun, pasangan, lisensi, scan AI)
+
+### 1. Buat project Supabase (gratis)
+1. Daftar di https://supabase.com → **New project**
+2. Buka **SQL Editor** → tempel isi `supabase/schema.sql` → **Run**
+3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**
+4. Isi keduanya di `js/config.js`:
+   ```js
+   SUPABASE_URL: 'https://xxxx.supabase.co',
+   SUPABASE_ANON_KEY: 'eyJ...',
+   ```
+5. *(Opsional)* Di **Authentication → Providers → Email**, matikan "Confirm email" supaya pembeli bisa langsung masuk tanpa verifikasi email.
+
+### 2. Aktifkan Scan AI (Gemini)
+1. Buat API key di https://aistudio.google.com/apikey dan aktifkan billing supaya tidak terkena limit gratis
+2. Install Supabase CLI, lalu jalankan dari folder ini:
+   ```bash
+   supabase login
+   supabase link --project-ref <ref-project-kamu>
+   supabase secrets set GEMINI_API_KEY=<key-kamu>
+   supabase functions deploy scan-receipt
+   ```
+   Opsional: `supabase secrets set AI_SCAN_QUOTA=150 GEMINI_MODEL=gemini-3.1-flash-lite`
+
+Perkiraan biaya: ±Rp10–15 per scan. Kuota default 150 scan/bulan per pengguna, jadi biaya maksimal sekitar Rp2.000/pengguna/bulan.
+
+### 3. Hosting
+- **Vercel / Netlify** (bisa untuk repo private): Import repo → Framework "Other" → Deploy. Tidak perlu build command.
+- **GitHub Pages**: Settings → Pages → Branch `main` / root. Untuk akun gratis, repo harus public.
+
+Setelah online, pembeli membuka link di HP, lalu memilih menu browser → **Tambahkan ke Layar Utama**.
+
+### 4. Menjual lisensi
+1. Jalankan `supabase/generate-licenses.sql` di SQL Editor untuk membuat 50 kode (`TTA-XXXX-XXXX`)
+2. Kirim 1 kode ke setiap pembeli, misalnya otomatis lewat OrderHero/Scalev setelah pembayaran
+3. Pembeli login → **Atur → Lisensi & Scan AI** → masukkan kode. Satu kode hanya untuk satu akun.
+4. Isi `BUY_URL` di `js/config.js` dengan link halaman jualanmu
+
+**Pindah ke langganan nanti:** buat kode dengan `plan = 'pro'` dan `duration_days = 30`. Masa aktif otomatis bertambah setiap kode baru dimasukkan. Pembeli lifetime lama tidak terpengaruh.
+
+---
+
+## Struktur
+```
+index.html, manifest.webmanifest, sw.js   → kerangka PWA
+css/app.css                                → gaya (semua warna lewat variabel tema)
+js/config.js                               → konfigurasi
+js/themes.js                               → tema kepribadian & kuis
+js/store.js                                → data lokal (IndexedDB) / cloud (Supabase realtime)
+js/ocr.js                                  → OCR offline + parser struk Indonesia + panggilan AI
+js/views/*                                 → halaman
+supabase/schema.sql                        → tabel, keamanan (RLS), fungsi pasangan & lisensi
+supabase/functions/scan-receipt            → server scan AI
+```
+
+Keamanan: pengguna tidak bisa mengubah `plan` atau kuota sendiri karena kolom tersebut dikunci di database, dan API key Gemini hanya ada di server.

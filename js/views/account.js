@@ -1,0 +1,121 @@
+import { store, local } from '../store.js';
+import { esc, topbar, toast, confirmSheet } from '../ui.js';
+import { CONFIG } from '../config.js';
+
+const needCloud = (root, what) => {
+  if (!store.cloudReady) { root.innerHTML = `<div class="empty"><div class="e">☁️</div><p>${what} membutuhkan server cloud yang belum dikonfigurasi.<br><span class="small">(Pemilik aplikasi: isi SUPABASE_URL & SUPABASE_ANON_KEY di <code>js/config.js</code>)</span></p></div>`; return true; }
+  if (store.mode !== 'cloud') { root.innerHTML = `<div class="empty"><div class="e">🔐</div><p>${what} membutuhkan akun.</p><a class="btn" href="#/akun">Masuk / Daftar</a></div>`; return true; }
+  return false;
+};
+
+export async function renderAccount(root) {
+  topbar('Akun', { back: true });
+  if (!store.cloudReady) return needCloud(root, 'Akun');
+  if (store.mode === 'cloud') {
+    const localTx = (await local.all('transactions')).length;
+    root.innerHTML = `<div class="card"><p class="small muted">Masuk sebagai</p><h2>${esc(store.user.email)}</h2><p class="small muted">Data tersinkron otomatis ke semua perangkat yang login dengan akun ini.</p></div>
+      ${localTx ? `<div class="card tint"><b>📦 Ada ${localTx} transaksi dari mode lokal</b><p class="small muted">Pindahkan ke akunmu supaya ikut tersinkron.</p><button class="btn sm" data-import>Pindahkan sekarang</button></div>` : ''}
+      <button class="btn line block" style="margin-top:14px" data-out>Keluar</button>`;
+    root.querySelector('[data-out]').onclick = async () => { if (await confirmSheet('Keluar dari akun?', 'Keluar')) { await store.sb.auth.signOut(); location.hash = ''; location.reload(); } };
+    root.querySelector('[data-import]')?.addEventListener('click', e => importLocal(e.target));
+    return;
+  }
+  let mode = 'login';
+  const draw = () => {
+    root.innerHTML = `<div class="center" style="margin:10px 0 18px"><div style="font-size:2.6rem">🌸</div><h2>${mode === 'login' ? 'Masuk ke akunmu' : 'Buat akun baru'}</h2></div>
+      <div class="seg"><button data-m="login" class="${mode === 'login' ? 'on' : ''}">Masuk</button><button data-m="daftar" class="${mode === 'daftar' ? 'on' : ''}">Daftar</button></div>
+      ${mode === 'daftar' ? `<label class="f">Nama panggilan</label><input class="input" id="nm" />` : ''}
+      <label class="f">Email</label><input class="input" id="em" type="email" autocomplete="email" />
+      <label class="f">Kata sandi</label><input class="input" id="pw" type="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" placeholder="min. 6 karakter" />
+      <button class="btn block" id="go" style="margin-top:18px">${mode === 'login' ? 'Masuk' : 'Daftar'}</button>
+      ${mode === 'login' ? `<p class="center"><a href="#" class="small" data-forgot>Lupa kata sandi?</a></p>` : ''}
+      ${!store.profile?.onboarded ? `<p class="center"><a href="#/beranda" class="small muted">← Kembali</a></p>` : ''}`;
+    root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+    root.querySelector('[data-forgot]')?.addEventListener('click', async e => { e.preventDefault(); const em = root.querySelector('#em').value.trim(); if (!em) return toast('Isi email dulu');
+      const { error } = await store.sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }); toast(error ? error.message : 'Link reset dikirim ke email'); });
+    root.querySelector('#go').onclick = async () => {
+      const email = root.querySelector('#em').value.trim(), password = root.querySelector('#pw').value, btn = root.querySelector('#go');
+      if (!email || password.length < 6) return toast('Email & kata sandi (min. 6) wajib diisi');
+      btn.disabled = true; btn.textContent = 'Memproses…';
+      const res = mode === 'login' ? await store.sb.auth.signInWithPassword({ email, password })
+        : await store.sb.auth.signUp({ email, password, options: { data: { name: root.querySelector('#nm').value.trim() } } });
+      if (res.error) { btn.disabled = false; btn.textContent = mode === 'login' ? 'Masuk' : 'Daftar'; return toast(trAuth(res.error.message)); }
+      if (!res.data.session) { root.innerHTML = `<div class="empty"><div class="e">📬</div><p>Cek email <b>${esc(email)}</b> untuk konfirmasi, lalu kembali dan masuk.</p></div>`; return; }
+      await store.enterCloud(res.data.user); location.hash = '#/beranda'; location.reload();
+    };
+  };
+  draw();
+}
+const trAuth = m => /invalid login/i.test(m) ? 'Email atau kata sandi salah' : /already registered/i.test(m) ? 'Email sudah terdaftar, silakan masuk' : m;
+
+async function importLocal(btn) {
+  btn.disabled = true; btn.textContent = 'Memindahkan…';
+  const lc = await local.all('categories'), lt = await local.all('transactions'), lg = await local.all('goals');
+  const wallet = store.data.wallets.find(w => w.owner_id === store.user.id && w.type === 'personal');
+  const mine = store.data.categories.filter(c => c.owner_id === store.user.id);
+  const mapCat = id => { const n = lc.find(c => c.id === id)?.name; return (mine.find(c => c.name === n) || mine[0])?.id; };
+  try {
+    for (const t of lt) {
+      let receipt_path = null;
+      if (t.receipt_path?.startsWith('local:')) { const r = await local.get('receipts', t.receipt_path.slice(6)); if (r) receipt_path = await store.saveReceipt(r.dataUrl); }
+      await store.save('transactions', { ...t, wallet_id: wallet.id, category_id: mapCat(t.category_id), receipt_path, owner_id: undefined, household_id: undefined });
+      await local.del('transactions', t.id);
+    }
+    for (const g of lg) { await store.save('goals', { ...g, shared: false }); await local.del('goals', g.id); }
+    toast('Data berhasil dipindahkan 🎉'); location.reload();
+  } catch (e) { toast('Gagal: ' + e.message); btn.disabled = false; btn.textContent = 'Coba lagi'; }
+}
+
+export function renderCouple(root) {
+  topbar('Mode Pasangan', { back: true });
+  if (needCloud(root, 'Mode pasangan')) return;
+  const h = store.household;
+  if (h) {
+    root.innerHTML = `<div class="card center"><div style="font-size:2.6rem">💑</div>
+        <h2>${store.partner ? `Terhubung dengan ${esc(store.partner.name || 'pasangan')}` : 'Menunggu pasangan bergabung'}</h2>
+        ${!store.partner ? `<p class="muted small">Minta pasanganmu install aplikasi ini, daftar, lalu masukkan kode berikut di menu Mode Pasangan:</p>
+          <div style="font-size:2rem;font-weight:800;letter-spacing:.2em;font-family:var(--heading);margin:10px 0">${esc(h.invite_code)}</div>
+          <button class="btn sm ghost" data-copy>📋 Salin kode</button> <button class="btn sm ghost" data-wa>💬 Kirim via WhatsApp</button>` : ''}</div>
+      <div class="card"><b>Apa yang dibagikan?</b><ul class="small muted" style="padding-left:18px;margin:6px 0 0">
+        <li>Transaksi di <b>Dompet Bersama</b> & target bersama, muncul real-time di dua HP</li>
+        <li>Dompet pribadi tetap <b>privat</b>, tidak terlihat pasangan</li></ul></div>
+      <button class="btn line block" style="margin-top:14px" data-leave>Putuskan koneksi</button>`;
+    root.querySelector('[data-copy]')?.addEventListener('click', () => { navigator.clipboard?.writeText(h.invite_code); toast('Kode disalin'); });
+    root.querySelector('[data-wa]')?.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(`Yuk kelola keuangan bareng di ${CONFIG.APP_NAME}! Masukkan kode pasangan: ${h.invite_code}\n${location.origin + location.pathname}`)));
+    root.querySelector('[data-leave]').onclick = async () => { if (!(await confirmSheet('Putuskan koneksi dengan pasangan?', 'Putuskan'))) return;
+      const { error } = await store.sb.rpc('leave_household'); if (error) return toast(error.message); location.reload(); };
+    return;
+  }
+  root.innerHTML = `<div class="center" style="margin:6px 0 16px"><div style="font-size:3rem">💑</div><h2>Kelola keuangan berdua</h2>
+      <p class="muted small">Suami scan nota di kantor, istri langsung lihat di rumah. Ada dompet bersama, target bersama, dan tetap bisa punya dompet pribadi.</p></div>
+    <div class="card"><b>Kamu yang mengundang?</b><p class="small muted">Buat kode lalu bagikan ke pasangan.</p><button class="btn block" data-create>Buat kode undangan</button></div>
+    <div class="card"><b>Punya kode dari pasangan?</b><input class="input" id="code" placeholder="mis. A7K2Q9" maxlength="8" style="margin-top:10px;text-transform:uppercase;letter-spacing:.15em;text-align:center;font-weight:700"/>
+      <button class="btn ghost block" style="margin-top:10px" data-join>Gabung</button></div>`;
+  root.querySelector('[data-create]').onclick = async () => { const { error } = await store.sb.rpc('create_household'); if (error) return toast(error.message); await reload(); };
+  root.querySelector('[data-join]').onclick = async () => { const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
+    const { error } = await store.sb.rpc('join_household', { p_code: code }); if (error) return toast(error.message); toast('Berhasil terhubung 💑'); await reload(); };
+}
+async function reload() { await store.refreshProfile(); await store.loadCloud(); store.subscribe(); store.emit(); }
+
+export function renderLicense(root) {
+  topbar('Lisensi & Scan AI', { back: true });
+  if (needCloud(root, 'Aktivasi lisensi')) return;
+  const p = store.profile;
+  if (store.isPremium()) {
+    root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Pro' : 'Lifetime'}</div>
+      <div class="sub">${p.plan_expires_at ? 'Aktif sampai ' + new Date(p.plan_expires_at).toLocaleDateString('id-ID') : 'Aktif selamanya, terima kasih sudah mendukung!'}</div></div>
+      <div class="card"><b>Kuota Scan AI</b><p class="small muted" style="margin:4px 0 0">${p.scan_month === new Date().toISOString().slice(0, 7) ? p.scan_count : 0} / ${CONFIG.AI_SCAN_QUOTA} scan bulan ini. Kuota diperbarui tiap awal bulan.</p></div>`;
+    return;
+  }
+  root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">
+      <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul>
+      ${CONFIG.BUY_URL ? `<a class="btn block" href="${CONFIG.BUY_URL}" target="_blank">Beli lisensi</a>` : ''}</div>
+    <div class="card"><b>Sudah punya kode lisensi?</b><input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
+      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>`;
+  root.querySelector('[data-go]').onclick = async () => {
+    const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
+    const { error } = await store.sb.rpc('redeem_license', { p_code: code });
+    if (error) return toast(error.message);
+    await store.refreshProfile(); toast('Lisensi aktif! ✨'); store.emit();
+  };
+}

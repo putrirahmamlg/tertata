@@ -1,0 +1,48 @@
+import { store } from '../store.js';
+import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
+import { summary, budgets, txOf, thisMonth } from '../calc.js';
+import { txRow } from './finance.js';
+
+export const WIDGETS = {
+  ringkasan: '💰 Ringkasan keuangan', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
+  target: '🏦 Target tabungan', terbaru: '🧾 Transaksi terbaru', menu: '🧩 Menu lainnya',
+};
+export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
+
+export function renderHome(root) {
+  const p = store.profile || {};
+  topbar(`<span class="small muted" style="display:block;font-family:var(--font);font-weight:500;font-size:.8rem">${longToday()}</span>${greet()}, ${esc(p.name || 'kamu')} ${store.isPremium() ? '✨' : ''}`,
+    { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">🎨</a>` });
+  const s = summary(thisMonth());
+  const W = {
+    ringkasan: () => `<div class="hero"><div class="sub">Sisa uang bulan ini</div><div class="big">${rp(s.net)}</div>
+      <div class="stats"><div><span class="small">Masuk</span><b>${rp(s.inc)}</b></div><div><span class="small">Keluar</span><b>${rp(s.exp)}</b></div></div></div>`,
+    aksi: () => `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px">
+      ${[['#/scan', '📷', 'Scan'], ['#/keuangan', '➕', 'Catat'], ['#/budget', '🎯', 'Budget'], ['#/target', '🏦', 'Target']].map(([h, i, l]) =>
+        `<a href="${h}" class="tile center" style="padding:10px 4px"><div style="font-size:1.4rem">${i}</div><div class="small">${l}</div></a>`).join('')}</div>`,
+    pasangan: () => store.household ? (() => { const shared = txOf({ month: thisMonth() }).filter(t => t.household_id);
+        const me = shared.filter(t => t.owner_id === store.user.id && t.type === 'expense').reduce((a, t) => a + +t.amount, 0);
+        const pa = shared.filter(t => t.owner_id !== store.user.id && t.type === 'expense').reduce((a, t) => a + +t.amount, 0);
+        return `<div class="section-title"><h2>💑 Keuangan bersama</h2><a href="#/pasangan">Kelola</a></div><div class="card">
+          <div class="row between small"><span>Kamu: <b>${rpShort(me)}</b></span><span>${esc(store.partner?.name || 'Pasangan')}: <b>${rpShort(pa)}</b></span></div>
+          <div class="progress" style="margin-top:8px;background:var(--accent2)"><i style="width:${me + pa ? (me / (me + pa)) * 100 : 50}%"></i></div>
+          <p class="small muted" style="margin:8px 0 0">Total pengeluaran bersama bulan ini ${rp(me + pa)}</p></div>`; })()
+      : `<div class="card tint" style="margin-top:14px"><div class="row"><div style="font-size:1.8rem">💑</div><div class="grow"><b>Kelola uang berdua</b><div class="small muted">Hubungkan dengan suami/istri, pengeluaran tercatat real-time di dua HP.</div></div></div>
+          <a class="btn sm block" style="margin-top:10px" href="#/pasangan">Hubungkan pasangan</a></div>`,
+    budget: () => { const b = budgets().filter(x => x.pct >= 0.7).slice(0, 3); if (!b.length) return '';
+      return `<div class="section-title"><h2>Budget perlu perhatian</h2><a href="#/budget">Semua</a></div><div class="card">${b.map(x => `
+        <div style="margin:6px 0 12px"><div class="row between small"><span>${x.c.icon} ${esc(x.c.name)}</span><span class="${x.pct >= 1 ? 'amt out' : 'muted'}">${Math.round(x.pct * 100)}%</span></div>
+        <div class="progress ${x.pct >= 1 ? 'over' : x.pct >= 0.8 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, x.pct * 100)}%"></i></div></div>`).join('')}</div>`; },
+    target: () => { const g = store.data.goals.slice(0, 2); if (!g.length) return '';
+      return `<div class="section-title"><h2>Target tabungan</h2><a href="#/target">Semua</a></div>${g.map(x => `<div class="card"><div class="row between"><b>${x.icon} ${esc(x.name)}</b><span class="small">${Math.round(Math.min(1, x.saved / x.target) * 100)}%</span></div>
+        <div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, (x.saved / x.target) * 100)}%"></i></div></div>`).join('')}`; },
+    terbaru: () => { const l = txOf({}).slice(0, 5);
+      return `<div class="section-title"><h2>Transaksi terbaru</h2><a href="#/keuangan">Semua</a></div><div class="card">${l.length ? `<div class="list">${l.map(txRow).join('')}</div>` : `<div class="empty"><div class="e">🧾</div><p>Belum ada catatan. Ketuk tombol 📷 untuk scan nota pertamamu.</p></div>`}</div>`; },
+    menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
+      <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Segera hadir</div></a>
+      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Segera hadir</div></a></div>`,
+  };
+  const order = p.home_widgets?.length ? p.home_widgets : DEFAULT_WIDGETS;
+  root.innerHTML = order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
+    `<p class="center" style="margin-top:22px"><a class="small" href="#/widget">✏️ Atur tampilan beranda</a></p>`;
+}
