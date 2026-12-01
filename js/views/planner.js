@@ -3,8 +3,10 @@ import { esc, topbar, sheet, toast, todayISO, fmtDay, fmtDate, monthLabel, confi
 import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage, notebooks, newNoteKey, dayKey, weekKey, monthKey, weekStart, addDays } from '../planner.js';
 import { shiftMonth } from '../calc.js';
 import { renderCanvas } from './canvas.js';
+import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
+import { diaryEntries } from '../planner.js';
 
-const P = { tab: 'harian', date: todayISO(), month: todayISO().slice(0, 7) };
+const P = { tab: sessionStorage.getItem('ptab') || 'harian', date: todayISO(), month: todayISO().slice(0, 7) };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function renderPlanner(root, sub, key) {
@@ -13,11 +15,13 @@ export function renderPlanner(root, sub, key) {
     const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : pg.title || 'Catatan';
     return renderCanvas(root, k, title);
   }
+  sessionStorage.removeItem('ptab');
   topbar('Planner', { right: `<button class="btn sm ghost" data-today>Hari ini</button>` });
   document.querySelector('[data-today]').onclick = () => { P.date = todayISO(); P.month = P.date.slice(0, 7); renderPlanner(root); };
-  root.innerHTML = `<div class="seg" style="margin-bottom:14px">${[['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['catatan', 'Buku']].map(([k, l]) => `<button data-tab="${k}" class="${P.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pc"></div>`;
+  root.innerHTML = `<div class="seg" style="margin-bottom:14px">${[['harian', 'Harian'], ['mingguan', 'Minggu'], ['bulanan', 'Bulan'], ['diary', 'Diary'], ['catatan', 'Buku']].map(([k, l]) => `<button data-tab="${k}" class="${P.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pc"></div>`;
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { P.tab = b.dataset.tab; renderPlanner(root); });
   const pc = root.querySelector('#pc');
+  if (P.tab === 'diary') return renderDiaryTab(pc, () => renderPlanner(root), d => { P.date = d; P.tab = 'harian'; renderPlanner(root); });
   ({ harian: daily, mingguan: weekly, bulanan: monthly, catatan: books })[P.tab](pc, root);
 }
 
@@ -48,6 +52,8 @@ function daily(pc, root) {
     <div class="card" id="tasks">${taskList(page, { withTime: true, placeholder: 'mis. Rapat 10.00 / beli kado' })}</div>
     <div class="section-title"><h2>Kebiasaan</h2><a href="#" data-habits>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${ps.habits.map(h => `<button class="chip ${page.habits?.[h.k] ? 'on' : ''}" data-h="${h.k}">${h.i} ${esc(h.n)}</button>`).join('')}</div>
+    <div class="section-title"><h2>📖 Diary hari ini</h2><a href="#" data-diary>＋ Tulis</a></div>
+    <div id="dy">${diaryEntries().filter(e => e.kind === 'diary' && e.date === P.date).map(e => entryCard(e)).join('') || '<p class="small muted" style="margin:0 4px">Ada kejadian spesial? Ulang tahun, barang baru, momen bahagia… catat di diary.</p>'}</div>
     <div class="section-title"><h2>Catatan</h2></div>
     <div class="card"><textarea class="input" id="nt" rows="4" placeholder="Apa yang kamu pikirkan hari ini?" style="border:0;padding:0;background:transparent;resize:vertical">${esc(page.notes || '')}</textarea></div>
     <a class="card row" href="#/planner/kanvas/${encodeURIComponent(dayKey(P.date))}" style="margin-top:12px;text-decoration:none;color:inherit">
@@ -57,6 +63,9 @@ function daily(pc, root) {
   pc.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => { page.mood = page.mood === +b.dataset.mood ? null : +b.dataset.mood; await savePage(page); re(); });
   pc.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { page.habits = { ...page.habits, [b.dataset.h]: !page.habits?.[b.dataset.h] }; await savePage(page); re(); });
   pc.querySelector('#nt').onblur = async e => { if (e.target.value !== (page.notes || '')) { page.notes = e.target.value; await savePage(page); toast('Catatan tersimpan'); } };
+  pc.querySelector('[data-diary]').onclick = e => { e.preventDefault(); openDiaryEditor(null, re, P.date); };
+  pc.querySelectorAll('#dy [data-edit]').forEach(b => b.onclick = () => openDiaryEditor(diaryEntries().find(x => x.id === b.dataset.edit), re));
+  loadPhotos(pc);
   pc.querySelector('[data-habits]').onclick = e => { e.preventDefault(); editHabits(re); };
   bindTasks(pc.querySelector('#tasks'), page, re);
 }

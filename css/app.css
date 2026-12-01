@@ -135,3 +135,12 @@ body.no-nav .bottomnav{display:none}
 .mood button{border:0;background:var(--surface2);border-radius:14px;width:54px;height:54px;font-size:1.6rem;opacity:.55}
 .mood button.on{opacity:1;background:color-mix(in srgb,var(--accent) 22%,var(--surface));transform:scale(1.08)}
 .nb-cover{aspect-ratio:3/4;border-radius:10px 16px 16px 10px;padding:12px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:inset 8px 0 0 rgba(0,0,0,.12),0 8px 18px -12px rgba(0,0,0,.6);text-decoration:none}
+/* diary */
+.diary{position:relative}
+.dbadge{flex:0 0 46px;text-align:center;border-radius:12px;background:var(--surface2);padding:6px 0;line-height:1.1}
+.dbadge b{display:block;font-size:1.2rem;font-family:var(--heading)}.dbadge span{font-size:.7rem;color:var(--muted)}
+.dbody{margin-top:6px;white-space:normal;line-height:1.55}
+.dbody.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.dphoto{width:100%;max-height:260px;object-fit:cover;border-radius:calc(var(--radius)*.6);margin-top:10px}
+.linkbtn{border:0;background:none;color:var(--accent);padding:4px 0;font-weight:600;font-size:.85rem}
+.diary-fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(var(--nav-h) + 22px + env(safe-area-inset-bottom));z-index:25;border-radius:999px;box-shadow:0 10px 24px -10px var(--accent)}

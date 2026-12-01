@@ -35,3 +35,26 @@ export const toISO = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString(
 export const addDays = (iso, n) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return toISO(d); };
 export const weekKey = iso => 'week:' + weekStart(iso);
 export const monthKey = ym => 'month:' + ym;
+
+/* ---------- Diary / buku harian ---------- */
+export const DIARY_TAGS = {
+  momen: ['✨', 'Momen'], ultah: ['🎂', 'Ulang tahun'], keluarga: ['👨‍👩‍👧', 'Keluarga'], belanja: ['🛍️', 'Belanja besar'],
+  kerja: ['💼', 'Kerja/Usaha'], ibadah: ['🕌', 'Ibadah'], jalan: ['✈️', 'Jalan-jalan'], kesehatan: ['🩺', 'Kesehatan'], curhat: ['💭', 'Curhat'],
+};
+export const newDiaryKey = () => 'diary:' + uid();
+export function diaryEntries() {
+  const own = mine().filter(p => p.key.startsWith('diary:')).map(p => ({ ...p, kind: 'diary' }));
+  // catatan dari planner harian ikut tampil di timeline
+  const dayNotes = mine().filter(p => p.key.startsWith('day:') && (p.notes || '').trim()).map(p => ({ ...p, kind: 'daynote', date: p.key.slice(4), title: '', meta: {} }));
+  return [...own, ...dayNotes].sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || '')));
+}
+const md = iso => iso.slice(5);
+export function upcomingYearly(days = 30, today = toISO(new Date())) {
+  const y = +today.slice(0, 4);
+  return mine().filter(p => p.key.startsWith('diary:') && p.meta?.yearly && p.date).map(p => {
+    let next = `${y}-${md(p.date)}`; if (next < today) next = `${y + 1}-${md(p.date)}`;
+    const left = Math.round((new Date(next) - new Date(today)) / 864e5);
+    return { p, next, left, years: +next.slice(0, 4) - +p.date.slice(0, 4) };
+  }).filter(x => x.left <= days).sort((a, b) => a.left - b.left);
+}
+export const onThisDay = (today = toISO(new Date())) => diaryEntries().filter(e => e.date && md(e.date) === md(today) && e.date.slice(0, 4) < today.slice(0, 4));

@@ -2,12 +2,12 @@ import { store } from '../store.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth } from '../calc.js';
 import { txRow } from './finance.js';
-import { getPage as getPlan, savePage as savePlan, dayKey } from '../planner.js';
+import { getPage as getPlan, savePage as savePlan, dayKey, upcomingYearly, onThisDay, DIARY_TAGS } from '../planner.js';
 import { todayISO } from '../ui.js';
 import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT } from '../ibadah.js';
 
 export const WIDGETS = {
-  ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', planner: '📒 To-do hari ini', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
+  ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', planner: '📒 To-do hari ini', diary: '📖 Momen & diary', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
   target: '🏦 Target tabungan', terbaru: '🧾 Transaksi terbaru', menu: '🧩 Menu lainnya',
 };
 export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
@@ -48,6 +48,10 @@ export function renderHome(root) {
     planner: () => { const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
       return `<div class="section-title"><h2>To-do hari ini</h2><a href="#/planner">Planner</a></div><div class="card">${open.length ? open.map(t => `<div class="task"><button class="ck" data-hck="${t.i}"></button><div class="grow tx">${t.time ? `<b class="small" style="color:var(--accent)">${t.time}</b> ` : ''}${esc(t.t)}</div></div>`).join('')
         : `<p class="small muted" style="margin:0">${pg.tasks.length ? 'Semua tugas hari ini beres 🎉' : 'Belum ada to-do. <a href="#/planner">Tulis rencanamu</a>'}</p>`}</div>`; },
+    diary: () => { const up = upcomingYearly(14); const otd = onThisDay(); if (!up.length && !otd.length) return '';
+      return `<div class="section-title"><h2>📖 Momen</h2><a href="#/planner" onclick="sessionStorage.setItem('ptab','diary')">Diary</a></div><div class="card">
+        ${up.map(x => `<div class="row between small" style="padding:4px 0"><span>${DIARY_TAGS[x.p.meta?.tag]?.[0] || '✨'} ${esc(x.p.title || 'Momen')}</span><b>${x.left === 0 ? 'Hari ini 🎉' : x.left === 1 ? 'Besok' : x.left + ' hari lagi'}</b></div>`).join('')}
+        ${otd.map(e => `<div class="small" style="padding:4px 0">🕰️ <b>${e.date.slice(0, 4)}</b> · ${esc(e.title || (e.notes || '').slice(0, 50))}</div>`).join('')}</div>`; },
     menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
       <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
       <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
