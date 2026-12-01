@@ -8,12 +8,13 @@ import { renderScan } from './views/scan.js';
 import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings.js';
 import { renderAccount, renderCouple, renderLicense } from './views/account.js';
 import { renderSoon } from './views/soon.js';
+import { renderIbadah } from './views/ibadah.js';
 
 const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense,
-  ibadah: () => renderSoon('Tracking Ibadah', '🕌', 'Sholat 5 waktu + jadwal otomatis, tilawah & target khatam, puasa, dzikir counter, hafalan, dan sedekah yang terhubung ke keuangan.'),
+  ibadah: renderIbadah,
   planner: () => renderSoon('Planner', '📒', 'Planner harian/mingguan/bulanan, kanvas tulis tangan ala GoodNotes, stiker, template halaman, habit & mood tracker.'),
 };
 

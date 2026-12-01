@@ -1,7 +1,7 @@
 // Lapisan data terpadu: Mode Lokal (IndexedDB di HP) atau Mode Cloud (Supabase + realtime).
 import { CONFIG } from './config.js';
 
-const TABLES = ['wallets', 'categories', 'transactions', 'goals'];
+const TABLES = ['wallets', 'categories', 'transactions', 'goals', 'ibadah_logs'];
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + Math.random().toString(16).slice(2));
 
 export const DEFAULT_CATEGORIES = [
@@ -18,7 +18,7 @@ let _db;
 function idb() {
   if (_db) return _db;
   _db = new Promise((res, rej) => {
-    const r = indexedDB.open('tertata', 1);
+    const r = indexedDB.open('tertata', 2);
     r.onupgradeneeded = () => { [...TABLES, 'receipts', 'kv'].forEach(t => r.result.objectStoreNames.contains(t) || r.result.createObjectStore(t, { keyPath: t === 'kv' ? 'k' : 'id' })); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
@@ -42,7 +42,7 @@ const listeners = new Set();
 export const store = {
   mode: 'local', sb: null, user: null,
   profile: null, household: null, partner: null,
-  data: { wallets: [], categories: [], transactions: [], goals: [] },
+  data: { wallets: [], categories: [], transactions: [], goals: [], ibadah_logs: [] },
   cloudReady: !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY),
 
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -124,6 +124,7 @@ export const store = {
         const w = this.data.wallets.find(w => w.id === row.wallet_id);
         row.household_id = (table === 'goals' ? row.shared : w?.type === 'shared') ? this.profile?.household_id || null : null;
       }
+      if (table === 'ibadah_logs') row.household_id = this.profile?.household_id || null;
       const { error } = await this.sb.from(table).upsert(row);
       if (error) throw error;
     } else await local.put(table, row);
@@ -138,7 +139,7 @@ export const store = {
   },
   async saveProfile(patch) {
     this.profile = { ...(this.profile || {}), ...patch };
-    if (this.mode === 'cloud') { const p = this.profile; await this.sb.from('profiles').update({ name: p.name, theme: p.theme, home_widgets: p.home_widgets, onboarded: !!p.onboarded }).eq('id', this.user.id); }
+    if (this.mode === 'cloud') { const p = this.profile; await this.sb.from('profiles').update({ name: p.name, theme: p.theme, home_widgets: p.home_widgets, onboarded: !!p.onboarded, ibadah: p.ibadah || {} }).eq('id', this.user.id); }
     else await kv.set('profile', this.profile);
     this.emit();
   },

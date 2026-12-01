@@ -207,3 +207,30 @@ create policy "nota: unggah" on storage.objects for insert to authenticated
   with check (bucket_id = 'receipts' and ((storage.foldername(name))[1] = auth.uid()::text or (storage.foldername(name))[1] = public.my_household()::text));
 drop policy if exists "nota: hapus" on storage.objects;
 create policy "nota: hapus" on storage.objects for delete to authenticated using (bucket_id = 'receipts' and owner = auth.uid());
+
+-- =========================================================
+-- v1.1 — Tracking Ibadah
+-- =========================================================
+alter table public.profiles add column if not exists ibadah jsonb default '{}'::jsonb;
+grant update (ibadah) on public.profiles to authenticated;
+
+create table if not exists public.ibadah_logs (
+  id text primary key,                        -- '<user_id>_<YYYY-MM-DD>'
+  owner_id uuid not null references auth.users on delete cascade default auth.uid(),
+  household_id uuid references public.households on delete set null,
+  date date not null,
+  sholat jsonb default '{}'::jsonb, sunnah jsonb default '{}'::jsonb,
+  tilawah int default 0, puasa text, dzikir jsonb default '{}'::jsonb,
+  created_at timestamptz default now(),
+  unique (owner_id, date)
+);
+alter table public.ibadah_logs enable row level security;
+drop policy if exists "ibadah: baca" on public.ibadah_logs;
+create policy "ibadah: baca" on public.ibadah_logs for select
+  using (owner_id = auth.uid() or (household_id is not null and household_id = public.my_household()));
+drop policy if exists "ibadah: kelola" on public.ibadah_logs;
+create policy "ibadah: kelola" on public.ibadah_logs for all
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid() and (household_id is null or household_id = public.my_household()));
+do $$ begin
+  alter publication supabase_realtime add table public.ibadah_logs;
+exception when duplicate_object then null; end $$;

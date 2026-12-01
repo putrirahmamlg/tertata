@@ -2,9 +2,10 @@ import { store } from '../store.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth } from '../calc.js';
 import { txRow } from './finance.js';
+import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT } from '../ibadah.js';
 
 export const WIDGETS = {
-  ringkasan: '💰 Ringkasan keuangan', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
+  ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
   target: '🏦 Target tabungan', terbaru: '🧾 Transaksi terbaru', menu: '🧩 Menu lainnya',
 };
 export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
@@ -38,11 +39,17 @@ export function renderHome(root) {
         <div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, (x.saved / x.target) * 100)}%"></i></div></div>`).join('')}`; },
     terbaru: () => { const l = txOf({}).slice(0, 5);
       return `<div class="section-title"><h2>Transaksi terbaru</h2><a href="#/keuangan">Semua</a></div><div class="card">${l.length ? `<div class="list">${l.map(txRow).join('')}</div>` : `<div class="empty"><div class="e">🧾</div><p>Belum ada catatan. Ketuk tombol 📷 untuk scan nota pertamamu.</p></div>`}</div>`; },
+    ibadah: () => { const l = getLog(); const n = sholatDone(l);
+      return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">🕌</div>
+        <div class="grow"><b id="np">${ibSettings().loc ? 'Memuat jadwal…' : 'Atur lokasi jadwal sholat'}</b><div class="small muted">Sholat ${n}/5 hari ini · 🔥 ${streak()} hari</div></div>
+        <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>`; },
     menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
-      <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Segera hadir</div></a>
+      <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
       <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Segera hadir</div></a></div>`,
   };
-  const order = p.home_widgets?.length ? p.home_widgets : DEFAULT_WIDGETS;
+  const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
   root.innerHTML = order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
     `<p class="center" style="margin-top:22px"><a class="small" href="#/widget">✏️ Atur tampilan beranda</a></p>`;
+  const np = root.querySelector('#np');
+  if (np && ibSettings().loc) jadwalHariIni().then(j => { const n = nextPrayer(j); if (n) np.textContent = `${n.label} ${n.time} · ${fmtMins(n.mins)} lagi`; }).catch(() => (np.textContent = 'Jadwal sholat'));
 }

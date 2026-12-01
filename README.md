@@ -11,9 +11,17 @@ Aplikasi web (PWA) yang bisa di-install di HP seperti aplikasi biasa. Tampilanny
   - *Premium*: AI Gemini membaca toko, tanggal, total, dan rincian item. API key aman di server
 - **Mode pasangan (suami-istri)**: kode undangan, Dompet Bersama, target bersama, sinkron real-time, dan notifikasi saat pasangan mencatat. Dompet pribadi tetap privat
 - **Lisensi sekali bayar** (`lifetime`), dengan sistem langganan (`pro` + masa berlaku) yang sudah disiapkan
+- **Tracking Ibadah** (v1.1)
+  - Jadwal sholat otomatis (standar Kemenag RI) dengan hitung mundur dan pengingat
+  - Checklist 5 waktu (berjamaah, tepat waktu, terlambat, qadha, berhalangan), streak, dan grafik 7 hari
+  - Amalan sunnah: tahajud, dhuha, rawatib, witir, Al-Mulk, Al-Kahfi, dzikir pagi/petang
+  - Tilawah dengan posisi halaman/juz, target khatam, dan saran jumlah halaman per hari
+  - Kalender puasa (Ramadhan, qadha, Senin-Kamis, Ayyamul Bidh, Arafah) dan penghitung hutang qadha
+  - Tasbih digital (6 dzikir, bergetar tiap putaran) dan tracker hafalan 114 surat
+  - Sedekah yang tersambung ke menu Keuangan, plus progres ibadah pasangan dan tombol "Ingatkan" via WhatsApp
 - Bisa dibuka **offline**
 
-Fase berikutnya: 🕌 Tracking Ibadah → 📒 Planner & kanvas tulis tangan ala GoodNotes.
+Fase berikutnya: 📒 Planner & kanvas tulis tangan ala GoodNotes.
 
 ---
 
@@ -24,7 +32,7 @@ Tanpa setup apa pun, aplikasi langsung bisa dipakai. Data tersimpan di HP saja, 
 
 ### 1. Buat project Supabase (gratis)
 1. Daftar di https://supabase.com → **New project**
-2. Buka **SQL Editor** → tempel isi `supabase/schema.sql` → **Run**
+2. Buka **SQL Editor** → tempel isi `supabase/schema.sql` → **Run**. File ini aman dijalankan ulang setiap ada update.
 3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**
 4. Isi keduanya di `js/config.js`:
    ```js
