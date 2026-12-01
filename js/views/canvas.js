@@ -1,0 +1,230 @@
+// Kanvas tulis tangan ala GoodNotes: pena, pensil, stabilo, penghapus, bentuk, teks, stiker, laser.
+import { esc, topbar, sheet, toast, compressImage } from '../ui.js';
+import { kv } from '../store.js';
+import { getPage, savePage, pset, savePset, TOOLS, TEMPLATES, STICKERS } from '../planner.js';
+
+const W = 1000, H = 1414, PAPER = '#FFFDF8', LINE = '#E4DCD2';
+const SIZES = { pena: [2, 3.5, 6], pensil: [1.5, 2.5, 4], stabilo: [14, 22, 32], penghapus: [14, 26, 44], garis: [2, 4, 7], kotak: [2, 4, 7], lingkaran: [2, 4, 7] };
+const HOURS = Array.from({ length: 18 }, (_, i) => i + 5);
+
+export function drawTemplate(ctx, tpl) {
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = LINE; ctx.fillStyle = LINE; ctx.lineWidth = 1.5;
+  const hl = (y, x1 = 60, x2 = W - 60) => { ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); };
+  const vl = (x, y1, y2) => { ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke(); };
+  const label = (t, x, y, size = 22) => { ctx.save(); ctx.fillStyle = '#B9ADA0'; ctx.font = `600 ${size}px system-ui, sans-serif`; ctx.fillText(t, x, y); ctx.restore(); };
+  if (tpl === 'garis') { for (let y = 140; y < H - 40; y += 46) hl(y); ctx.strokeStyle = '#F2B8C0'; vl(110, 40, H - 40); }
+  else if (tpl === 'kotak') { for (let x = 40; x < W; x += 40) vl(x, 0, H); for (let y = 40; y < H; y += 40) hl(y, 0, W); }
+  else if (tpl === 'titik') { for (let x = 40; x < W; x += 40) for (let y = 40; y < H; y += 40) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill(); } }
+  else if (tpl === 'cornell') { ctx.lineWidth = 2.5; hl(150, 40, W - 40); vl(300, 150, 1170); hl(1170, 40, W - 40); ctx.lineWidth = 1.2; for (let y = 200; y < 1170; y += 46) hl(y, 310, W - 40);
+    label('Judul & tanggal', 50, 120); label('Kata kunci / pertanyaan', 50, 190, 18); label('Catatan', 320, 190, 18); label('Ringkasan', 50, 1210, 18); }
+  else if (tpl === 'jadwal') { label('Jadwal hari ini', 60, 90, 30); const top = 140, rh = (H - top - 40) / HOURS.length;
+    HOURS.forEach((h, i) => { const y = top + i * rh; hl(y); label(String(h).padStart(2, '0') + ':00', 60, y + 30, 20); }); ctx.lineWidth = 1; vl(160, top, H - 40); }
+  else if (tpl === 'todo') { label('To-do list', 60, 90, 30); for (let y = 160; y < H - 60; y += 62) { ctx.strokeRect(70, y - 30, 30, 30); hl(y, 120); } }
+  else if (tpl === 'syukur') { const secs = [['Hari ini aku bersyukur atas…', 110], ['Hal baik yang terjadi hari ini', 520], ['Besok aku ingin…', 930]];
+    secs.forEach(([t, y]) => { label(t, 60, y, 28); for (let k = 1; k <= 7; k++) hl(y + 20 + k * 46); }); }
+}
+
+function shapePoints(s) {
+  const [x1, y1, x2, y2] = s.p;
+  if (s.t === 'garis') return [x1, y1, x2, y2];
+  if (s.t === 'kotak') return [x1, y1, x2, y1, x2, y2, x1, y2, x1, y1];
+  if (s.t === 'lingkaran') { const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = Math.abs(x2 - x1) / 2, ry = Math.abs(y2 - y1) / 2, o = [];
+    for (let a = 0; a <= 64; a++) { const t = (a / 64) * Math.PI * 2; o.push(cx + rx * Math.cos(t), cy + ry * Math.sin(t)); } return o; }
+  return null;
+}
+export function drawStroke(ctx, s) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = s.c;
+  if (s.t === 'stabilo') { ctx.globalAlpha = 0.35; ctx.lineCap = 'butt'; ctx.globalCompositeOperation = 'multiply'; }
+  if (s.t === 'pensil') ctx.globalAlpha = 0.8;
+  const sp = shapePoints(s);
+  if (sp) { ctx.lineWidth = s.w; ctx.beginPath(); ctx.moveTo(sp[0], sp[1]); for (let i = 2; i < sp.length; i += 2) ctx.lineTo(sp[i], sp[i + 1]); ctx.stroke(); ctx.restore(); return; }
+  const p = s.p, n = p.length / 3;
+  if (n === 1) { ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(p[0], p[1], s.w / 2, 0, 7); ctx.fill(); ctx.restore(); return; }
+  const pr = s.t === 'pena' && s.pr; // tekanan stylus
+  if (!pr) { ctx.lineWidth = s.w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+    for (let i = 1; i < n - 1; i++) { const mx = (p[i * 3] + p[i * 3 + 3]) / 2, my = (p[i * 3 + 1] + p[i * 3 + 4]) / 2; ctx.quadraticCurveTo(p[i * 3], p[i * 3 + 1], mx, my); }
+    ctx.lineTo(p[(n - 1) * 3], p[(n - 1) * 3 + 1]); ctx.stroke(); }
+  else for (let i = 1; i < n; i++) { ctx.lineWidth = s.w * (0.35 + (p[i * 3 + 2] / 100) * 1.3); ctx.beginPath(); ctx.moveTo(p[i * 3 - 3], p[i * 3 - 2]); ctx.lineTo(p[i * 3], p[i * 3 + 1]); ctx.stroke(); }
+  ctx.restore();
+}
+
+export async function renderCanvas(root, key, title = 'Halaman') {
+  document.body.classList.add('no-nav');
+  const page = getPage(key);
+  const ps = pset();
+  const st = { tool: ps.tools.find(t => t.on && t.k !== 'pilih')?.k || 'pena', color: ps.colors[0], size: 1, sticker: '⭐', sel: null };
+  let undo = [], redo = [];
+  const snap = () => JSON.stringify({ ink: page.ink, stickers: page.stickers, texts: page.texts });
+  const pushHist = () => { undo.push(snap()); if (undo.length > 40) undo.shift(); redo = []; };
+  let saveT; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => savePage(page).catch(e => toast('Gagal simpan: ' + e.message)), 900); };
+  const custom = (await kv.get('stickers')) || [];
+
+  topbar(esc(title), { back: true, right: `<button class="btn sm ghost" data-undo aria-label="Urungkan">↶</button><button class="btn sm ghost" data-redo aria-label="Ulangi">↷</button><button class="btn sm ghost" data-menu aria-label="Menu">⋯</button>` });
+  root.innerHTML = `<div class="cv-tools" id="tools"></div><div class="cv-sub" id="sub"></div>
+    <div class="cv-wrap" id="wrap"><canvas id="bg"></canvas><canvas id="ink"></canvas><div id="ov" class="cv-ov"></div></div>`;
+  const wrap = root.querySelector('#wrap'), bg = root.querySelector('#bg'), ink = root.querySelector('#ink'), ov = root.querySelector('#ov');
+  const bx = bg.getContext('2d'), ix = ink.getContext('2d');
+  let scale = 1;
+
+  const size = () => {
+    const cw = wrap.clientWidth, ch = cw * H / W, dpr = Math.min(2, window.devicePixelRatio || 1);
+    [bg, ink].forEach(c => { c.width = cw * dpr; c.height = ch * dpr; c.style.width = cw + 'px'; c.style.height = ch + 'px'; });
+    wrap.style.height = ch + 'px'; scale = cw / W;
+    bx.setTransform(cw * dpr / W, 0, 0, cw * dpr / W, 0, 0); ix.setTransform(cw * dpr / W, 0, 0, cw * dpr / W, 0, 0);
+    drawTemplate(bx, page.template); redraw(); drawOverlay();
+  };
+  const redraw = () => { ix.clearRect(0, 0, W, H); page.ink.forEach(s => drawStroke(ix, s)); };
+
+  /* ---------- toolbar ---------- */
+  const drawTools = () => {
+    const tools = ps.tools.filter(t => t.on);
+    root.querySelector('#tools').innerHTML = tools.map(t => `<button class="cv-t ${st.tool === t.k ? 'on' : ''}" data-tool="${t.k}" title="${TOOLS[t.k][1]}">${TOOLS[t.k][0]}</button>`).join('') +
+      `<button class="cv-t" data-cfg title="Atur alat">⚙️</button>`;
+    const sub = root.querySelector('#sub');
+    if (SIZES[st.tool] && st.tool !== 'penghapus' || st.tool === 'teks') {
+      sub.innerHTML = ps.colors.map(c => `<button class="cv-c ${c === st.color ? 'on' : ''}" style="background:${c}" data-col="${c}"></button>`).join('') +
+        `<label class="cv-c" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative"><input type="color" data-newcol style="position:absolute;inset:0;opacity:0"></label>` +
+        (SIZES[st.tool] ? `<span style="width:10px"></span>${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${6 + i * 5}px;height:${6 + i * 5}px"></i></button>`).join('')}` : '');
+    } else if (st.tool === 'penghapus') sub.innerHTML = `${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${8 + i * 6}px;height:${8 + i * 6}px;background:transparent;border:2px solid var(--text)"></i></button>`).join('')}<span class="small muted" style="margin-left:6px">Hapus goresan yang tersentuh</span><button class="btn sm ghost" data-clear style="margin-left:auto">Bersihkan</button>`;
+    else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1">${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
+      ${custom.map((u, i) => `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
+      <label class="chip">＋ Foto<input type="file" accept="image/*" hidden data-upst></label></div>`;
+    else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Geser stiker/teks untuk memindah. Ketuk lalu 🗑 untuk menghapus. Halaman bisa di-scroll.</span>`;
+    else if (st.tool === 'laser') sub.innerHTML = `<span class="small muted">Tunjuk sesuatu, jejaknya hilang sendiri. Cocok saat presentasi.</span>`;
+    else sub.innerHTML = '';
+    ink.style.touchAction = st.tool === 'pilih' || ps.stylusOnly ? 'pan-y' : 'none';
+    ink.style.pointerEvents = st.tool === 'pilih' ? 'none' : 'auto';
+    bindTools();
+  };
+  const bindTools = () => {
+    root.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { st.tool = b.dataset.tool; st.sel = null; drawTools(); drawOverlay(); });
+    root.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { st.color = b.dataset.col; drawTools(); });
+    root.querySelector('[data-newcol]')?.addEventListener('change', async e => { const c = e.target.value; st.color = c; if (!ps.colors.includes(c)) { ps.colors = [...ps.colors.slice(-9), c]; savePset({ colors: ps.colors }); } drawTools(); });
+    root.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { st.size = +b.dataset.size; drawTools(); });
+    root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.sticker = b.dataset.st; drawTools(); toast('Ketuk halaman untuk menempel stiker'); });
+    root.querySelector('[data-upst]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 320, 0.85);
+      custom.push(u); await kv.set('stickers', custom.slice(-24)); st.sticker = 'img:' + (custom.length - 1); drawTools(); });
+    root.querySelector('[data-clear]')?.addEventListener('click', () => { if (!page.ink.length) return; pushHist(); page.ink = []; redraw(); persist(); toast('Goresan dibersihkan (bisa diurungkan ↶)'); });
+    root.querySelector('[data-cfg]').onclick = toolSettings;
+  };
+
+  /* ---------- overlay: stiker & teks ---------- */
+  const drawOverlay = () => {
+    ov.innerHTML = [...page.stickers.map((s, i) => ({ ...s, kind: 'stickers', i })), ...page.texts.map((t, i) => ({ ...t, kind: 'texts', i }))].map(o => {
+      const sel = st.sel && st.sel.kind === o.kind && st.sel.i === o.i;
+      const inner = o.kind === 'stickers' ? (o.img ? `<img src="${o.img}" style="width:${o.s * scale}px">` : `<span style="font-size:${o.s * scale}px;line-height:1">${o.e}</span>`)
+        : `<span style="font-size:${o.s * scale}px;color:${o.c};font-family:var(--font);white-space:pre-wrap;line-height:1.25">${esc(o.v)}</span>`;
+      return `<div class="cv-obj ${sel ? 'sel' : ''}" data-k="${o.kind}" data-i="${o.i}" style="left:${o.x * scale}px;top:${o.y * scale}px">${inner}${sel ? '<button class="cv-del" data-del>🗑</button>' : ''}</div>`;
+    }).join('');
+    ov.style.pointerEvents = st.tool === 'pilih' ? 'auto' : 'none';
+    ov.querySelectorAll('.cv-obj').forEach(el => {
+      const kind = el.dataset.k, i = +el.dataset.i;
+      el.querySelector('[data-del]')?.addEventListener('pointerdown', e => { e.stopPropagation(); pushHist(); page[kind].splice(i, 1); st.sel = null; drawOverlay(); persist(); });
+      el.onpointerdown = e => {
+        if (st.tool !== 'pilih') return; e.preventDefault(); st.sel = { kind, i }; const o = page[kind][i];
+        const sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y; let moved = false;
+        el.setPointerCapture(e.pointerId);
+        el.onpointermove = m => { const dx = (m.clientX - sx) / scale, dy = (m.clientY - sy) / scale; if (!moved && Math.hypot(dx, dy) > 3) { moved = true; pushHist(); }
+          o.x = Math.max(0, Math.min(W - 40, ox + dx)); o.y = Math.max(0, Math.min(H - 40, oy + dy)); el.style.left = o.x * scale + 'px'; el.style.top = o.y * scale + 'px'; };
+        el.onpointerup = () => { el.onpointermove = null; if (moved) persist(); drawOverlay(); };
+      };
+    });
+  };
+
+  /* ---------- menggambar ---------- */
+  let cur = null, laserPts = [], laserRAF;
+  const pos = e => { const r = ink.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / scale), Math.round((e.clientY - r.top) / scale)]; };
+  const eraseAt = (x, y) => { const R = SIZES.penghapus[st.size] / 2; const before = page.ink.length;
+    page.ink = page.ink.filter(s => { const pts = shapePoints(s); const step = pts ? 2 : 3; const arr = pts || s.p;
+      for (let i = 0; i < arr.length; i += step) if (Math.hypot(arr[i] - x, arr[i + 1] - y) < R + s.w / 2) return false;
+      if (pts) for (let i = 0; i < pts.length - 2; i += 2) { const ax = pts[i], ay = pts[i + 1], bx2 = pts[i + 2], by2 = pts[i + 3]; const L = Math.hypot(bx2 - ax, by2 - ay) || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx2 - ax) + (y - ay) * (by2 - ay)) / (L * L))); if (Math.hypot(ax + t * (bx2 - ax) - x, ay + t * (by2 - ay) - y) < R + s.w / 2) return false; }
+      return true; });
+    if (page.ink.length !== before) redraw(); };
+  const laserLoop = () => { redraw(); const now = performance.now(); laserPts = laserPts.filter(p => now - p[2] < 700);
+    if (laserPts.length) { ix.save(); ix.strokeStyle = '#FF3B30'; ix.lineCap = 'round'; ix.shadowColor = '#FF3B30'; ix.shadowBlur = 12;
+      for (let i = 1; i < laserPts.length; i++) { ix.globalAlpha = 1 - (now - laserPts[i][2]) / 700; ix.lineWidth = 6; ix.beginPath(); ix.moveTo(laserPts[i - 1][0], laserPts[i - 1][1]); ix.lineTo(laserPts[i][0], laserPts[i][1]); ix.stroke(); }
+      ix.restore(); laserRAF = requestAnimationFrame(laserLoop); } else laserRAF = null; };
+
+  ink.addEventListener('pointerdown', e => {
+    if (ps.stylusOnly && e.pointerType === 'touch') return; // jari untuk scroll
+    e.preventDefault(); ink.setPointerCapture(e.pointerId);
+    const [x, y] = pos(e); const t = st.tool;
+    if (t === 'teks') return addText(x, y);
+    if (t === 'stiker') { pushHist(); const img = st.sticker.startsWith('img:') ? custom[+st.sticker.slice(4)] : null;
+      page.stickers.push(img ? { img, x: x - 60, y: y - 60, s: 120 } : { e: st.sticker, x: x - 30, y: y - 30, s: 64 }); drawOverlay(); persist(); return; }
+    if (t === 'laser') { laserPts.push([x, y, performance.now()]); if (!laserRAF) laserLoop(); cur = { t: 'laser' }; return; }
+    pushHist();
+    if (t === 'penghapus') { cur = { t }; eraseAt(x, y); return; }
+    const w = SIZES[t][st.size];
+    cur = ['garis', 'kotak', 'lingkaran'].includes(t) ? { t, c: st.color, w, p: [x, y, x, y] }
+      : { t, c: st.color, w, pr: e.pointerType === 'pen' && t === 'pena', p: [x, y, Math.round((e.pressure || 0.5) * 100)] };
+  });
+  ink.addEventListener('pointermove', e => {
+    if (!cur) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    if (cur.t === 'laser') { evs.forEach(ev => { const [x, y] = pos(ev); laserPts.push([x, y, performance.now()]); }); if (!laserRAF) laserLoop(); return; }
+    if (cur.t === 'penghapus') { evs.forEach(ev => eraseAt(...pos(ev))); return; }
+    if (cur.p.length === 4 && ['garis', 'kotak', 'lingkaran'].includes(cur.t)) { const [x, y] = pos(e); cur.p[2] = x; cur.p[3] = y; redraw(); drawStroke(ix, cur); return; }
+    evs.forEach(ev => { const [x, y] = pos(ev); const n = cur.p.length; if (Math.hypot(x - cur.p[n - 3], y - cur.p[n - 2]) < 1.5) return; cur.p.push(x, y, Math.round((ev.pressure || 0.5) * 100)); });
+    redraw(); drawStroke(ix, cur);
+  });
+  const end = () => {
+    if (!cur) return; const c = cur; cur = null;
+    if (c.t === 'laser') return;
+    if (c.t === 'penghapus') { persist(); return; }
+    page.ink.push(c); redraw(); persist();
+  };
+  ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', end);
+
+  function addText(x, y) {
+    sheet(`<h2>Tambah teks</h2><textarea class="input" id="tx" rows="3" style="margin-top:10px" placeholder="Tulis sesuatu…"></textarea>
+      <div class="chips" style="margin-top:10px">${[[28, 'Kecil'], [40, 'Sedang'], [60, 'Besar'], [90, 'Judul']].map(([s, l], i) => `<button class="chip ${i === 1 ? 'on' : ''}" data-fs="${s}">${l}</button>`).join('')}</div>
+      <button class="btn block" id="ok" style="margin-top:12px">Tempel</button>`, (el, close) => {
+      let fs = 40; el.querySelector('#tx').focus();
+      el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { fs = +b.dataset.fs; el.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('on', x === b)); });
+      el.querySelector('#ok').onclick = () => { const v = el.querySelector('#tx').value.trim(); if (!v) return close(); pushHist(); page.texts.push({ v, x, y: y - fs * 0.6, s: fs, c: st.color }); close(); drawOverlay(); persist(); };
+    });
+  }
+
+  function toolSettings() {
+    const list = ps.tools.map(t => ({ ...t })); Object.keys(TOOLS).forEach(k => list.some(t => t.k === k) || list.push({ k, on: false }));
+    const draw = (el, close) => {
+      el.innerHTML = `<div class="grab"></div><h2>Atur alat tulis</h2><p class="small muted">Nyalakan alat yang kamu butuhkan dan atur urutannya di toolbar.</p>
+        <div class="list">${list.map((t, i) => `<div class="item" style="cursor:default"><span style="font-size:1.3rem">${TOOLS[t.k][0]}</span><b class="grow">${TOOLS[t.k][1]}</b>
+          <button class="btn sm ghost" data-up="${i}" ${i ? '' : 'disabled'}>↑</button><label class="toggle"><input type="checkbox" data-on="${i}" ${t.on ? 'checked' : ''}/><span></span></label></div>`).join('')}</div>
+        <label class="row" style="margin-top:14px"><span class="grow"><b>✍️ Mode stylus saja</b><div class="small muted">Hanya stylus yang menulis, jari untuk scroll (cocok untuk tablet + pen)</div></span>
+          <span class="toggle"><input type="checkbox" id="so" ${ps.stylusOnly ? 'checked' : ''}/><span></span></span></label>
+        <button class="btn block" id="ok" style="margin-top:14px">Simpan</button>`;
+      el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(el, close); });
+      el.querySelectorAll('[data-on]').forEach(b => b.onchange = () => (list[+b.dataset.on].on = b.checked));
+      el.querySelector('#ok').onclick = () => { if (!list.some(t => t.on)) return toast('Nyalakan minimal satu alat');
+        ps.tools = list; ps.stylusOnly = el.querySelector('#so').checked; savePset({ tools: list, stylusOnly: ps.stylusOnly });
+        if (!list.find(t => t.k === st.tool)?.on) st.tool = list.find(t => t.on).k; close(); drawTools(); drawOverlay(); };
+    };
+    sheet('', draw);
+  }
+
+  /* ---------- header buttons ---------- */
+  const restore = s => { const o = JSON.parse(s); page.ink = o.ink; page.stickers = o.stickers; page.texts = o.texts; redraw(); drawOverlay(); persist(); };
+  document.querySelector('[data-undo]').onclick = () => { if (!undo.length) return; redo.push(snap()); restore(undo.pop()); };
+  document.querySelector('[data-redo]').onclick = () => { if (!redo.length) return; undo.push(snap()); restore(redo.pop()); };
+  document.querySelector('[data-menu]').onclick = () => sheet(`<h2>Halaman</h2><label class="f">Template kertas</label>
+      <div class="chips" style="flex-wrap:wrap">${Object.entries(TEMPLATES).map(([k, l]) => `<button class="chip ${page.template === k ? 'on' : ''}" data-tp="${k}">${l}</button>`).join('')}</div>
+      <button class="btn ghost block" data-png style="margin-top:16px">⬇️ Simpan sebagai gambar</button>`, (el, close) => {
+      el.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { page.template = b.dataset.tp; drawTemplate(bx, page.template); persist(); close(); });
+      el.querySelector('[data-png]').onclick = async () => { close(); await exportPNG(); };
+    });
+
+  async function exportPNG() {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    drawTemplate(x, page.template); page.ink.forEach(s => drawStroke(x, s));
+    for (const s of page.stickers) { if (s.img) { const im = new Image(); im.src = s.img; await im.decode().catch(() => {}); x.drawImage(im, s.x, s.y, s.s, s.s * (im.height / im.width || 1)); }
+      else { x.font = `${s.s}px serif`; x.textBaseline = 'top'; x.fillText(s.e, s.x, s.y); } }
+    page.texts.forEach(t => { x.fillStyle = t.c; x.font = `${t.s}px system-ui, sans-serif`; x.textBaseline = 'top'; t.v.split('\n').forEach((ln, i) => x.fillText(ln, t.x, t.y + i * t.s * 1.25)); });
+    const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `${title.replace(/[^\w-]+/g, '-')}.png`; a.click(); toast('Gambar disimpan');
+  }
+
+  window.addEventListener('resize', size, { once: true });
+  drawTools(); size();
+}

@@ -21,7 +21,14 @@ Aplikasi web (PWA) yang bisa di-install di HP seperti aplikasi biasa. Tampilanny
   - Sedekah yang tersambung ke menu Keuangan, plus progres ibadah pasangan dan tombol "Ingatkan" via WhatsApp
 - Bisa dibuka **offline**
 
-Fase berikutnya: 📒 Planner & kanvas tulis tangan ala GoodNotes.
+- **Planner** (v1.2)
+  - Harian: mood, to-do berjam, kebiasaan, catatan
+  - Mingguan: fokus minggu ini, ringkasan per hari, habit tracker
+  - Bulanan: kalender mood & tugas, target bulanan
+  - Buku catatan dengan sampul & 8 template kertas
+  - Kanvas tulis tangan: pena (peka tekanan stylus), pensil, stabilo, penghapus, garis/kotak/lingkaran, teks, stiker emoji & foto, laser pointer, undo/redo, ekspor PNG
+  - Toolbar bisa diatur (tambah/sembunyikan/urutkan alat), warna kustom, mode stylus saja
+- Input manual lebih cepat: tombol nominal cepat & kategori otomatis dari nama toko
 
 ---
 

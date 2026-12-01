@@ -2,10 +2,12 @@ import { store } from '../store.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth } from '../calc.js';
 import { txRow } from './finance.js';
+import { getPage as getPlan, savePage as savePlan, dayKey } from '../planner.js';
+import { todayISO } from '../ui.js';
 import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT } from '../ibadah.js';
 
 export const WIDGETS = {
-  ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
+  ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', planner: '📒 To-do hari ini', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
   target: '🏦 Target tabungan', terbaru: '🧾 Transaksi terbaru', menu: '🧩 Menu lainnya',
 };
 export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
@@ -13,7 +15,7 @@ export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
 export function renderHome(root) {
   const p = store.profile || {};
   topbar(`<span class="small muted" style="display:block;font-family:var(--font);font-weight:500;font-size:.8rem">${longToday()}</span>${greet()}, ${esc(p.name || 'kamu')} ${store.isPremium() ? '✨' : ''}`,
-    { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">🎨</a>` });
+    { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">🎨</a><a href="#/pengaturan" class="btn sm ghost" aria-label="Pengaturan">⚙️</a>` });
   const s = summary(thisMonth());
   const W = {
     ringkasan: () => `<div class="hero"><div class="sub">Sisa uang bulan ini</div><div class="big">${rp(s.net)}</div>
@@ -43,13 +45,17 @@ export function renderHome(root) {
       return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">🕌</div>
         <div class="grow"><b id="np">${ibSettings().loc ? 'Memuat jadwal…' : 'Atur lokasi jadwal sholat'}</b><div class="small muted">Sholat ${n}/5 hari ini · 🔥 ${streak()} hari</div></div>
         <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>`; },
+    planner: () => { const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
+      return `<div class="section-title"><h2>To-do hari ini</h2><a href="#/planner">Planner</a></div><div class="card">${open.length ? open.map(t => `<div class="task"><button class="ck" data-hck="${t.i}"></button><div class="grow tx">${t.time ? `<b class="small" style="color:var(--accent)">${t.time}</b> ` : ''}${esc(t.t)}</div></div>`).join('')
+        : `<p class="small muted" style="margin:0">${pg.tasks.length ? 'Semua tugas hari ini beres 🎉' : 'Belum ada to-do. <a href="#/planner">Tulis rencanamu</a>'}</p>`}</div>`; },
     menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
       <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
-      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Segera hadir</div></a></div>`,
+      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
   };
   const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
   root.innerHTML = order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
     `<p class="center" style="margin-top:22px"><a class="small" href="#/widget">✏️ Atur tampilan beranda</a></p>`;
+  root.querySelectorAll('[data-hck]').forEach(b => b.onclick = async () => { const pg = getPlan(dayKey(todayISO())); pg.tasks[+b.dataset.hck].done = true; await savePlan(pg); });
   const np = root.querySelector('#np');
   if (np && ibSettings().loc) jadwalHariIni().then(j => { const n = nextPrayer(j); if (n) np.textContent = `${n.label} ${n.time} · ${fmtMins(n.mins)} lagi`; }).catch(() => (np.textContent = 'Jadwal sholat'));
 }

@@ -9,13 +9,14 @@ import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings
 import { renderAccount, renderCouple, renderLicense } from './views/account.js';
 import { renderSoon } from './views/soon.js';
 import { renderIbadah } from './views/ibadah.js';
+import { renderPlanner } from './views/planner.js';
 
 const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense,
   ibadah: renderIbadah,
-  planner: () => renderSoon('Planner', '📒', 'Planner harian/mingguan/bulanan, kanvas tulis tangan ala GoodNotes, stiker, template halaman, habit & mood tracker.'),
+  planner: renderPlanner,
 };
 
 const view = () => document.getElementById('view');
@@ -35,7 +36,7 @@ async function route() {
 export const rerender = () => route();
 
 let rerenderT;
-store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !location.hash.startsWith('#/scan')) route(); }, 60); });
+store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(); }, 60); });
 
 window.addEventListener('partner-tx', e => {
   const t = e.detail; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);

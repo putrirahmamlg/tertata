@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
 import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf } from '../calc.js';
 import { barChart, donut } from '../charts.js';
+import { guessCategory } from '../ocr.js';
 
 const fState = { month: thisMonth(), wallet: 'all', tab: 'tx' };
 
@@ -66,6 +67,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
       ${pre._source ? `<p class="small muted" style="margin:4px 0 0">${pre._source}</p>` : ''}
       <div class="seg" style="margin-top:12px"><button data-ty="expense" class="${t.type === 'expense' ? 'on' : ''}">Pengeluaran</button><button data-ty="income" class="${t.type === 'income' ? 'on' : ''}">Pemasukan</button></div>
       <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${t.amount || ''}" placeholder="0" />
+      <div class="chips" style="margin-top:8px">${[5000, 10000, 20000, 50000, 100000].map(v => `<button class="chip" data-q="${v}">+${v / 1000}rb</button>`).join('')}</div>
       <label class="f">Kategori</label><div class="chips wrap" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === t.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
       <label class="f">${t.type === 'income' ? 'Sumber' : 'Toko / keterangan'}</label><input class="input" id="mer" value="${esc(t.merchant || '')}" placeholder="${t.type === 'income' ? 'mis. Gaji Desember' : 'mis. Indomaret'}" />
       <div class="grid2"><div><label class="f">Tanggal</label><input class="input" type="date" id="dt" value="${t.date}" /></div>
@@ -77,12 +79,15 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
     const amt = el.querySelector('#amt'); moneyInput(amt);
     const sync = () => { t.amount = parseRp(amt.value); t.merchant = el.querySelector('#mer').value.trim(); t.date = el.querySelector('#dt').value; t.wallet_id = el.querySelector('#wl').value; t.note = el.querySelector('#nt').value.trim(); };
     el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { sync(); t.type = b.dataset.ty; draw(el, close); });
-    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); t.category_id = b.dataset.c; draw(el, close); });
+    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); t.category_id = b.dataset.c; t._picked = true; draw(el, close); });
+    el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { amt.value = String(parseRp(amt.value) + +b.dataset.q); amt.dispatchEvent(new Event('input')); });
+    el.querySelector('#mer').addEventListener('change', e => { if (t._picked || t.type !== 'expense') return; const g = guessCategory(e.target.value); const c = g && cats.find(x => x.name === g);
+      if (c && c.id !== t.category_id) { sync(); t.category_id = c.id; draw(el, close); toast(`Kategori otomatis: ${c.name}`); } });
     el.querySelector('#save').onclick = async () => {
       sync(); if (!t.amount) { amt.focus(); return toast('Isi jumlahnya dulu ya'); }
       const btn = el.querySelector('#save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
       try {
-        const { receipt_data, _source, ...row } = t;
+        const { receipt_data, _source, _picked, ...row } = t;
         if (receipt_data) row.receipt_path = await store.saveReceipt(receipt_data);
         const saved = await store.save('transactions', row);
         close(); toast(t.type === 'income' ? 'Pemasukan tercatat 💚' : 'Pengeluaran tercatat ✅');
