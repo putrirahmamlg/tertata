@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tertata — Planner, Keuangan & Ibadah dalam Satu Aplikasi</title>
+<meta name="description" content="Foto struk, langsung tercatat. Keuangan berdua dengan pasangan, tracker ibadah, planner tulis tangan, dan diary. Sekali bayar Rp79.000, pakai selamanya.">
+<meta property="og:title" content="Tertata — hidup rapi dalam satu aplikasi">
+<meta property="og:description" content="Planner, keuangan scan struk, ibadah & diary. Sekali bayar Rp79.000.">
+<meta property="og:image" content="https://tertata-nine.vercel.app/promo/home-pastel.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FFF6F7;--dot:#F1D9DF;--ink:#3E2A3A;--soft:#7D6A77;--rose:#E2809F;--rose-d:#C25F80;--sage:#8FB9A8;--butter:#F6D77A;--wa:#1FAF5A;--wa-d:#178C47}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(var(--dot) 1.3px,transparent 1.4px) 0 0/20px 20px,var(--paper);color:var(--ink);font:400 16px/1.6 'Plus Jakarta Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:480px;margin:0 auto;padding:0 20px 120px;overflow-x:hidden}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;line-height:1.08;margin:0;letter-spacing:-.01em}
+h1{font-size:2.45rem;font-weight:800}
+h2{font-size:1.85rem;font-weight:800}
+h3{font-size:1.25rem;font-weight:600}
+p{margin:.6em 0}
+.hand{font-family:'Caveat',cursive;font-weight:700;color:var(--rose-d);font-size:1.45rem;line-height:1.15}
+section{padding:56px 0 8px}
+.muted{color:var(--soft)}
+/* tombol WA */
+.wa{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px 20px;border-radius:16px;background:var(--wa);color:#fff;font-weight:700;font-size:1.08rem;text-decoration:none;box-shadow:0 5px 0 var(--wa-d);transition:transform .08s,box-shadow .08s}
+.wa:active{transform:translateY(4px);box-shadow:0 1px 0 var(--wa-d)}
+.wa:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wa svg{width:24px;height:24px;flex:0 0 24px}
+.under{font-size:.85rem;text-align:center;margin-top:10px;color:var(--soft)}
+/* kertas & selotip */
+.phone{position:relative;width:62%;margin:0 auto;border-radius:30px;border:7px solid #2E2230;background:#2E2230;box-shadow:0 22px 40px -22px rgba(62,42,58,.55)}
+.phone img{display:block;width:100%;height:auto;border-radius:23px}
+.tape{position:absolute;width:92px;height:26px;background:color-mix(in srgb,var(--butter) 82%,transparent);top:-14px;left:50%;transform:translateX(-50%) rotate(-4deg);z-index:2;mask:linear-gradient(90deg,transparent 0 3px,#000 3px calc(100% - 3px),transparent 0)}
+.tape.sage{background:color-mix(in srgb,var(--sage) 80%,transparent)}
+.tape.rose{background:color-mix(in srgb,var(--rose) 55%,transparent)}
+.note{position:absolute;max-width:150px}
+.arrow{display:block;width:56px;height:34px}
+/* hero */
+.hero{padding-top:30px;text-align:left}
+.hero .date{margin:0 0 14px}
+.hero h1 span{display:block}
+.hero .lead{font-size:1.06rem;margin:14px 0 26px}
+.hero-stage{position:relative;margin:10px 0 34px}
+.hero-stage .phone{transform:rotate(2.5deg);width:54%}
+.hero-stage .note .hand{font-size:1.2rem}
+.hero-stage .note{width:22%}
+.hero-stage .n1{left:0;top:18%}
+.hero-stage .n2{right:0;bottom:16%;text-align:right}
+.price-chip{display:flex;align-items:baseline;gap:10px;margin:-6px 0 14px}
+.price-chip s{color:var(--soft)}
+.price-chip b{font-family:'Bricolage Grotesque';font-size:1.6rem}
+/* to-do coretan */
+.todo{background:#fff;border-radius:6px 18px 18px 6px;padding:22px 20px 18px 38px;position:relative;box-shadow:0 14px 30px -24px rgba(62,42,58,.6);background-image:repeating-linear-gradient(transparent 0 33px,#F3E2E6 33px 34px);line-height:34px}
+.todo::before{content:"";position:absolute;left:24px;top:0;bottom:0;border-left:2px solid #F4B9C9}
+.todo li{list-style:none;position:relative}
+.todo li::before{content:"";position:absolute;left:-26px;top:11px;width:13px;height:13px;border:2px solid var(--rose);border-radius:4px}
+.todo del{text-decoration-color:var(--rose-d);text-decoration-thickness:2px}
+.todo ul{margin:0;padding:0}
+/* fitur */
+.feat{margin-top:46px}
+.feat .row{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin-top:18px}
+.feat .phone{width:100%;border-width:5px;border-radius:22px}
+.feat .phone img{border-radius:17px}
+.feat.flip .row .phone{order:2}
+.feat ul{padding-left:18px;margin:6px 0 0}
+.feat li{margin:4px 0}
+.themes{display:flex;gap:10px;margin-top:18px}
+.themes figure{margin:0;flex:1;text-align:center}
+.themes .phone{width:100%;border-width:4px;border-radius:18px}
+.themes .phone img{border-radius:14px}
+.themes figcaption{font-family:'Caveat';font-size:1.2rem;margin-top:6px}
+/* berdua */
+.duo{background:var(--ink);color:#FCEFF3;border-radius:28px;padding:30px 22px;margin-top:56px;position:relative}
+.duo h2{color:#fff}
+.duo .hand{color:var(--butter)}
+.chat{margin-top:18px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
+.chat div{max-width:82%;padding:10px 13px;border-radius:16px;background:#4E3A4B}
+.chat .me{align-self:flex-end;background:var(--rose-d)}
+/* harga */
+.price{background:#fff;border-radius:24px;padding:28px 22px;margin-top:22px;position:relative;box-shadow:0 18px 40px -26px rgba(62,42,58,.7)}
+.price .old{text-decoration:line-through;color:var(--soft)}
+.price .now{font-family:'Bricolage Grotesque';font-weight:800;font-size:3.2rem;line-height:1;margin:6px 0 2px}
+.price ul{padding:0;margin:18px 0 22px}
+.price li{list-style:none;padding:7px 0 7px 30px;position:relative;border-bottom:1px dashed #F0DDE2}
+.price li::before{content:"";position:absolute;left:4px;top:13px;width:12px;height:7px;border-left:2.5px solid var(--wa);border-bottom:2.5px solid var(--wa);transform:rotate(-45deg)}
+.stamp{position:absolute;right:-6px;top:-18px;transform:rotate(8deg);background:var(--butter);padding:6px 12px;border-radius:8px;font-family:'Caveat';font-size:1.3rem;font-weight:700}
+/* langkah */
+.steps{counter-reset:s;margin:18px 0 0;padding:0}
+.steps li{list-style:none;counter-increment:s;padding:0 0 18px 52px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:36px;height:36px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;font-family:'Bricolage Grotesque';font-weight:800}
+.steps b{display:block}
+/* faq */
+details{background:#fff;border-radius:16px;padding:14px 18px;margin-top:10px}
+summary{font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+summary::after{content:"+";font-size:1.3rem;line-height:1;color:var(--rose-d)}
+details[open] summary::after{content:"–"}
+summary:focus-visible{outline:2px solid var(--rose-d);border-radius:6px}
+/* bar bawah */
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--dot);transform:translateY(110%);transition:transform .25s;z-index:20}
+.sticky.show{transform:none}
+.sticky .in{max-width:448px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.sticky .p{line-height:1.2;font-size:.8rem;color:var(--soft)}
+.sticky .p b{display:block;font-size:1.1rem;color:var(--ink);font-family:'Bricolage Grotesque'}
+.sticky .wa{padding:13px 14px;font-size:.98rem;box-shadow:0 4px 0 var(--wa-d)}
+footer{text-align:center;font-size:.8rem;color:var(--soft);padding:40px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <p class="hand date">catatan hari ini, sebelum lupa ✍️</p>
+  <h1><span>Struk belanja,</span><span>jadwal sholat,</span><span>to-do, dan cerita hari ini.</span><span style="color:var(--rose-d)">Rapi di satu buku.</span></h1>
+  <p class="lead">Tertata adalah planner digital yang mencatat pengeluaranmu cukup dari foto struk, bisa dipakai berdua dengan suami, dan tampilannya mengikuti kepribadianmu.</p>
+  <div class="hero-stage">
+    <div class="phone"><span class="tape"></span><img src="https://tertata-nine.vercel.app/promo/home-pastel.jpg" alt="Beranda aplikasi Tertata: sisa uang bulan ini, jadwal sholat, dan to-do hari ini" width="600" height="1299"></div>
+    <div class="note n1"><span class="hand">sisa uang<br>kelihatan jelas</span></div>
+    <div class="note n2"><span class="hand">to-do & ibadah<br>di satu layar</span></div>
+  </div>
+  <div class="price-chip"><s>Rp149.000</s><b>Rp79.000</b><span class="muted">sekali bayar</span></div>
+  <a class="wa" data-wa href="#">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
+    Pesan lewat WhatsApp
+  </a>
+  <p class="under">Langsung chat admin. Bisa di Android & iPhone, tanpa download dari Play Store.</p>
+</header>
+
+<section>
+  <h2>Kalau ini terasa akrab…</h2>
+  <div class="todo" style="margin-top:20px"><ul>
+    <li><del>Struk menumpuk di dompet, akhir bulan bingung uangnya ke mana</del></li>
+    <li><del>Catatan belanja di Notes, jadwal di kalender, tilawah di buku lain</del></li>
+    <li><del>Suami belanja, istri baru tahu pas saldo menipis</del></li>
+    <li><del>Planner kertas cantik, tapi ketinggalan di rumah</del></li>
+    <li><del>Ulang tahun Ibu hampir kelewat lagi</del></li>
+  </ul></div>
+  <p class="hand" style="margin-top:14px;text-align:right">…Tertata dibuat untuk mencoret semuanya.</p>
+</section>
+
+<section class="feat">
+  <h2>Foto struknya. Selesai.</h2>
+  <div class="row">
+    <div class="phone"><span class="tape sage"></span><img src="https://tertata-nine.vercel.app/promo/scan.jpg" alt="Hasil scan struk Indomaret: total Rp120.200 dan kategori Belanja Harian terisi otomatis" width="600" height="1299"></div>
+    <div>
+      <p>AI membaca nama toko, tanggal, total, sampai rincian item. Kategorinya ikut ditebak, kamu tinggal cek lalu simpan.</p>
+      <p class="hand">nggak perlu ketik satu-satu lagi</p>
+    </div>
+  </div>
+  <ul>
+    <li>Budget per kategori, ada peringatan kalau hampir habis</li>
+    <li>Grafik pengeluaran & target tabungan (umroh, DP rumah, dana pendidikan)</li>
+    <li>Foto struk tersimpan rapi, gampang dicari lagi</li>
+  </ul>
+</section>
+
+<section class="duo">
+  <p class="hand">untuk pasangan suami-istri</p>
+  <h2>Keuangan rumah tangga, dicatat berdua.</h2>
+  <p>Hubungkan akunmu dengan akun pasangan pakai kode undangan. Ada dompet bersama yang muncul di dua HP secara langsung, sementara dompet pribadi tetap privat.</p>
+  <div class="chat" aria-hidden="true">
+    <div>💑 Ayah mencatat pengeluaran Rp185.000 di Superindo</div>
+    <div class="me">Oke, budget dapur bulan ini tinggal Rp640rb ya 👍</div>
+  </div>
+  <p style="margin-top:18px">Target tabungan bersama juga bisa dipantau berdua, dan progres ibadah bisa saling mengingatkan.</p>
+</section>
+
+<section class="feat flip">
+  <h2>Ibadah harian, tanpa aplikasi tambahan.</h2>
+  <div class="row">
+    <div>
+      <p>Jadwal sholat otomatis sesuai kotamu (standar Kemenag), checklist 5 waktu, dan amalan sunnah.</p>
+      <p class="hand">streak sholat bikin semangat</p>
+    </div>
+    <div class="phone"><span class="tape rose"></span><img src="https://tertata-nine.vercel.app/promo/ibadah.jpg" alt="Menu ibadah: hitung mundur ke Ashar dan checklist sholat hari ini" width="600" height="1299"></div>
+  </div>
+  <ul>
+    <li>Tilawah & target khatam, tracker puasa & hutang qadha</li>
+    <li>Tasbih digital dan tracker hafalan 114 surat</li>
+    <li>Sedekah tercatat otomatis di keuangan</li>
+  </ul>
+</section>
+
+<section class="feat">
+  <h2>Rasanya seperti menulis di planner kertas.</h2>
+  <div class="row">
+    <div class="phone"><span class="tape"></span><img src="https://tertata-nine.vercel.app/promo/canvas.jpg" alt="Halaman jurnal syukur dengan tulisan tangan, stabilo, dan stiker" width="600" height="1299"></div>
+    <div>
+      <p>Pena, stabilo, stiker, dan template kertas: bergaris, dotted, Cornell, jurnal syukur. Toolbar-nya bisa kamu atur sendiri.</p>
+      <p class="hand">pakai stylus juga bisa</p>
+    </div>
+  </div>
+  <ul>
+    <li>Planner harian, mingguan, bulanan & habit tracker</li>
+    <li>Buku catatan dengan sampul warna-warni</li>
+  </ul>
+</section>
+
+<section class="feat flip">
+  <h2>Diary yang enak dibaca ulang.</h2>
+  <div class="row">
+    <div>
+      <p>Catat kejadian penting (ulang tahun, barang baru, momen keluarga), lalu baca semuanya dalam satu timeline.</p>
+      <p class="hand">ada pengingat ulang tahun tiap tahun 🎂</p>
+    </div>
+    <div class="phone"><span class="tape sage"></span><img src="https://tertata-nine.vercel.app/promo/diary.jpg" alt="Timeline diary dengan pengingat ulang tahun Ibu 7 hari lagi" width="600" height="1299"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Tampilannya ikut kepribadianmu.</h2>
+  <p>Jawab 3 pertanyaan singkat, Tertata memilihkan tema yang cocok. Warna, font, dan susunan beranda tetap bisa kamu ubah.</p>
+  <div class="themes">
+    <figure><div class="phone"><img src="https://tertata-nine.vercel.app/promo/home-pastel.jpg" alt="Tema Soft Pastel" width="600" height="1299"></div><figcaption>Soft Pastel</figcaption></figure>
+    <figure><div class="phone"><img src="https://tertata-nine.vercel.app/promo/home-academia.jpg" alt="Tema Dark Academia" width="600" height="1299"></div><figcaption>Dark Academia</figcaption></figure>
+    <figure><div class="phone"><img src="https://tertata-nine.vercel.app/promo/home-midnight.jpg" alt="Tema Midnight Focus" width="600" height="1299"></div><figcaption>Midnight</figcaption></figure>
+  </div>
+  <p class="muted" style="font-size:.9rem">+ 4 tema lain: Minimalis, Cute Kawaii, Earthy Boho, Ocean Calm.</p>
+</section>
+
+<section id="harga">
+  <h2>Sekali bayar, pakai selamanya.</h2>
+  <div class="price">
+    <span class="stamp">harga promo</span>
+    <div class="old">Rp149.000</div>
+    <div class="now">Rp79.000</div>
+    <div class="muted">lisensi lifetime · tanpa biaya bulanan</div>
+    <ul>
+      <li>Scan struk dengan AI, hingga 150× per bulan</li>
+      <li>Keuangan berdua dengan pasangan</li>
+      <li>Tracker ibadah lengkap & jadwal sholat</li>
+      <li>Planner, kanvas tulis tangan & buku catatan</li>
+      <li>Diary dengan pengingat momen tahunan</li>
+      <li>7 tema kepribadian + update fitur berikutnya</li>
+      <li>Data tersinkron di HP & laptop</li>
+    </ul>
+    <a class="wa" data-wa href="#">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
+      Ambil promo Rp79.000
+    </a>
+  </div>
+</section>
+
+<section>
+  <h2>Cara order</h2>
+  <ol class="steps">
+    <li><b>Chat admin lewat WhatsApp</b><span class="muted">Ketuk tombol hijau, pesannya sudah terisi otomatis.</span></li>
+    <li><b>Transfer Rp79.000</b><span class="muted">Admin mengirim nomor rekening/QRIS.</span></li>
+    <li><b>Terima link & kode lisensi</b><span class="muted">Buka link, daftar akun, masukkan kode. Langsung aktif.</span></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Pertanyaan yang sering masuk</h2>
+  <details><summary>Perlu download dari Play Store / App Store?</summary><p>Tidak. Buka link dari admin di Chrome atau Safari, lalu pilih "Tambahkan ke Layar Utama". Ikon Tertata muncul di HP dan dibuka seperti aplikasi biasa.</p></details>
+  <details><summary>Bisa di iPhone?</summary><p>Bisa, di Android maupun iPhone, juga di laptop lewat browser.</p></details>
+  <details><summary>Ada biaya bulanan?</summary><p>Tidak. Cukup sekali bayar Rp79.000. Scan struk dengan AI bisa dipakai hingga 150× per bulan; setelah itu kamu tetap bisa scan dengan mode offline atau mencatat manual.</p></details>
+  <details><summary>Untuk berdua dengan suami, beli dua kali?</summary><p>Pasangan cukup daftar akun lalu bergabung lewat kode undangan dari akunmu untuk memakai dompet bersama. Fitur premium seperti Scan AI berlaku untuk akun yang memasukkan kode lisensi.</p></details>
+  <details><summary>Kalau ganti HP, datanya hilang?</summary><p>Tidak. Data tersimpan di akunmu, cukup login lagi di HP baru.</p></details>
+</section>
+
+<section style="text-align:center">
+  <p class="hand" style="font-size:1.7rem">yuk mulai tertata hari ini 🌸</p>
+  <a class="wa" data-wa href="#" style="margin-top:12px">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
+    Pesan lewat WhatsApp
+  </a>
+</section>
+
+<footer>© 2026 Tertata · dibuat dengan 💗 oleh DIGISMART</footer>
+</main>
+
+<div class="sticky" id="sticky"><div class="in">
+  <div class="p"><s>Rp149.000</s><b>Rp79.000</b></div>
+  <a class="wa" data-wa href="#">Pesan via WhatsApp</a>
+</div></div>
+
+<script>
+(function(){
+  var NUM='6285790284889';
+  var MSG='Halo kak, saya mau order *Tertata* (lisensi lifetime Rp79.000). Boleh info cara bayarnya?';
+  var p=new URLSearchParams(location.search), src=p.get('utm_content')||p.get('utm_campaign');
+  var text=MSG+(src?'\n\n(ref: '+src+')':'');
+  var url='https://wa.me/'+NUM+'?text='+encodeURIComponent(text);
+  document.querySelectorAll('[data-wa]').forEach(function(a){
+    a.href=url; a.target='_blank'; a.rel='noopener';
+    a.addEventListener('click',function(){
+      try{ if(window.fbq){ fbq('track','Contact'); fbq('track','Lead',{value:79000,currency:'IDR',content_name:'Tertata Lifetime'}); } }catch(e){}
+      try{ if(window.ttq){ ttq.track('Contact'); } }catch(e){}
+    });
+  });
+  var st=document.getElementById('sticky'), hero=document.querySelector('.hero .wa'), price=document.getElementById('harga');
+  function upd(){ var h=hero.getBoundingClientRect().bottom<0; var pr=price.getBoundingClientRect(); var inPrice=pr.top<innerHeight&&pr.bottom>0; st.classList.toggle('show',h&&!inPrice); }
+  addEventListener('scroll',upd,{passive:true}); upd();
+})();
+</script>
+</body>
+</html>
