@@ -90,7 +90,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1">${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
       ${custom.map((u, i) => `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
       <label class="chip">＋ Foto<input type="file" accept="image/*" hidden data-upst></label></div>`;
-    else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Geser stiker/teks untuk memindah. Ketuk lalu 🗑 untuk menghapus. Halaman bisa di-scroll.</span>`;
+    else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Ketuk stiker/teks untuk memilih → geser, ＋/－ ukuran, ⧉ duplikat, ✏️ ubah teks, 🗑 hapus. Ketuk 2× teks untuk langsung mengubah.</span>`;
     else if (st.tool === 'laser') sub.innerHTML = `<span class="small muted">Tunjuk sesuatu, jejaknya hilang sendiri. Cocok saat presentasi.</span>`;
     else sub.innerHTML = '';
     ink.style.touchAction = st.tool === 'pilih' || ps.stylusOnly ? 'pan-y' : 'none';
@@ -111,23 +111,42 @@ export async function renderCanvas(root, key, title = 'Halaman') {
 
   /* ---------- overlay: stiker & teks ---------- */
   const drawOverlay = () => {
+    const canEditText = st.tool === 'pilih' || st.tool === 'teks';
     ov.innerHTML = [...page.stickers.map((s, i) => ({ ...s, kind: 'stickers', i })), ...page.texts.map((t, i) => ({ ...t, kind: 'texts', i }))].map(o => {
-      const sel = st.sel && st.sel.kind === o.kind && st.sel.i === o.i;
-      const inner = o.kind === 'stickers' ? (o.img ? `<img src="${o.img}" style="width:${o.s * scale}px">` : `<span style="font-size:${o.s * scale}px;line-height:1">${o.e}</span>`)
-        : `<span style="font-size:${o.s * scale}px;color:${o.c};font-family:var(--font);white-space:pre-wrap;line-height:1.25">${esc(o.v)}</span>`;
-      return `<div class="cv-obj ${sel ? 'sel' : ''}" data-k="${o.kind}" data-i="${o.i}" style="left:${o.x * scale}px;top:${o.y * scale}px">${inner}${sel ? '<button class="cv-del" data-del>🗑</button>' : ''}</div>`;
+      const sel = st.tool === 'pilih' && st.sel && st.sel.kind === o.kind && st.sel.i === o.i;
+      const inner = o.kind === 'stickers' ? (o.img ? `<img src="${o.img}" style="width:${o.s * scale}px;display:block" draggable="false">` : `<span style="font-size:${o.s * scale}px;line-height:1">${o.e}</span>`)
+        : `<span style="font-size:${o.s * scale}px;color:${o.c};font-family:var(--font);white-space:pre-wrap;line-height:1.25;display:block">${esc(o.v)}</span>`;
+      const bar = !sel ? '' : `<div class="cv-bar" style="${o.y * scale < 56 ? 'top:calc(100% + 8px);bottom:auto' : ''}">${o.kind === 'texts' ? '<button data-act="edit">✏️ Ubah</button>' : ''}<button data-act="smaller" aria-label="Perkecil">－</button><button data-act="bigger" aria-label="Perbesar">＋</button><button data-act="dup" aria-label="Duplikat">⧉</button><button data-act="del" class="del" aria-label="Hapus">🗑</button></div>`;
+      const live = st.tool === 'pilih' || (st.tool === 'teks' && o.kind === 'texts');
+      return `<div class="cv-obj ${sel ? 'sel' : ''}" data-k="${o.kind}" data-i="${o.i}" style="left:${o.x * scale}px;top:${o.y * scale}px;pointer-events:${live ? 'auto' : 'none'}">${bar}${inner}</div>`;
     }).join('');
     ov.style.pointerEvents = st.tool === 'pilih' ? 'auto' : 'none';
+    ov.onpointerdown = e => { if (e.target === ov && st.sel) { st.sel = null; drawOverlay(); } };
     ov.querySelectorAll('.cv-obj').forEach(el => {
       const kind = el.dataset.k, i = +el.dataset.i;
-      el.querySelector('[data-del]')?.addEventListener('pointerdown', e => { e.stopPropagation(); pushHist(); page[kind].splice(i, 1); st.sel = null; drawOverlay(); persist(); });
+      el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('pointerdown', e => {
+        e.stopPropagation(); e.preventDefault(); const o = page[kind][i]; const act = b.dataset.act;
+        if (act === 'edit') return textSheet(o);
+        pushHist();
+        if (act === 'del') { page[kind].splice(i, 1); st.sel = null; }
+        else if (act === 'dup') { page[kind].push({ ...o, x: Math.min(W - 60, o.x + 30), y: Math.min(H - 60, o.y + 30) }); st.sel = { kind, i: page[kind].length - 1 }; }
+        else { const f = act === 'bigger' ? 1.2 : 1 / 1.2; o.s = Math.max(12, Math.min(400, Math.round(o.s * f))); }
+        drawOverlay(); persist();
+      }));
+      let lastTap = 0;
       el.onpointerdown = e => {
-        if (st.tool !== 'pilih') return; e.preventDefault(); st.sel = { kind, i }; const o = page[kind][i];
+        if (e.target.closest('[data-act]')) return;
+        const o = page[kind][i];
+        if (st.tool === 'teks') { e.preventDefault(); e.stopPropagation(); return textSheet(o); } // ketuk teks untuk mengubah
+        if (st.tool !== 'pilih') return;
+        e.preventDefault();
+        const now = Date.now(); if (kind === 'texts' && now - lastTap < 350) { lastTap = 0; return textSheet(o); } lastTap = now;
+        const wasSel = st.sel && st.sel.kind === kind && st.sel.i === i; st.sel = { kind, i };
         const sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y; let moved = false;
         el.setPointerCapture(e.pointerId);
         el.onpointermove = m => { const dx = (m.clientX - sx) / scale, dy = (m.clientY - sy) / scale; if (!moved && Math.hypot(dx, dy) > 3) { moved = true; pushHist(); }
-          o.x = Math.max(0, Math.min(W - 40, ox + dx)); o.y = Math.max(0, Math.min(H - 40, oy + dy)); el.style.left = o.x * scale + 'px'; el.style.top = o.y * scale + 'px'; };
-        el.onpointerup = () => { el.onpointermove = null; if (moved) persist(); drawOverlay(); };
+          if (!moved) return; o.x = Math.max(0, Math.min(W - 40, ox + dx)); o.y = Math.max(0, Math.min(H - 40, oy + dy)); el.style.left = o.x * scale + 'px'; el.style.top = o.y * scale + 'px'; };
+        el.onpointerup = () => { el.onpointermove = null; if (moved) persist(); if (moved || !wasSel) drawOverlay(); };
       };
     });
   };
@@ -151,7 +170,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     if (ps.stylusOnly && e.pointerType === 'touch') return; // jari untuk scroll
     e.preventDefault(); ink.setPointerCapture(e.pointerId);
     const [x, y] = pos(e); const t = st.tool;
-    if (t === 'teks') return addText(x, y);
+    if (t === 'teks') return textSheet(null, x, y);
     if (t === 'stiker') { pushHist(); const img = st.sticker.startsWith('img:') ? custom[+st.sticker.slice(4)] : null;
       page.stickers.push(img ? { img, x: x - 60, y: y - 60, s: 120 } : { e: st.sticker, x: x - 30, y: y - 30, s: 64 }); drawOverlay(); persist(); return; }
     if (t === 'laser') { laserPts.push([x, y, performance.now()]); if (!laserRAF) laserLoop(); cur = { t: 'laser' }; return; }
@@ -177,13 +196,24 @@ export async function renderCanvas(root, key, title = 'Halaman') {
   };
   ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', end);
 
-  function addText(x, y) {
-    sheet(`<h2>Tambah teks</h2><textarea class="input" id="tx" rows="3" style="margin-top:10px" placeholder="Tulis sesuatu…"></textarea>
-      <div class="chips" style="margin-top:10px">${[[28, 'Kecil'], [40, 'Sedang'], [60, 'Besar'], [90, 'Judul']].map(([s, l], i) => `<button class="chip ${i === 1 ? 'on' : ''}" data-fs="${s}">${l}</button>`).join('')}</div>
-      <button class="btn block" id="ok" style="margin-top:12px">Tempel</button>`, (el, close) => {
-      let fs = 40; el.querySelector('#tx').focus();
-      el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { fs = +b.dataset.fs; el.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('on', x === b)); });
-      el.querySelector('#ok').onclick = () => { const v = el.querySelector('#tx').value.trim(); if (!v) return close(); pushHist(); page.texts.push({ v, x, y: y - fs * 0.6, s: fs, c: st.color }); close(); drawOverlay(); persist(); };
+  // Tambah teks baru (x,y) atau ubah teks yang sudah ditempel (existing)
+  function textSheet(existing, x = 0, y = 0) {
+    const t = existing || { v: '', s: 40, c: st.color };
+    const SZ = [[28, 'Kecil'], [40, 'Sedang'], [60, 'Besar'], [90, 'Judul']];
+    sheet(`<h2>${existing ? 'Ubah teks' : 'Tambah teks'}</h2><textarea class="input" id="tx" rows="3" style="margin-top:10px" placeholder="Tulis sesuatu…">${esc(t.v)}</textarea>
+      <label class="f">Ukuran</label><div class="chips">${SZ.map(([z, l]) => `<button class="chip ${Math.abs(t.s - z) < 6 ? 'on' : ''}" data-fs="${z}">${l}</button>`).join('')}</div>
+      <label class="f">Warna</label><div class="row" style="gap:8px;flex-wrap:wrap">${ps.colors.map(c => `<button class="cv-c ${c === t.c ? 'on' : ''}" style="background:${c}" data-tc="${c}"></button>`).join('')}</div>
+      <button class="btn block" id="ok" style="margin-top:14px">${existing ? 'Simpan perubahan' : 'Tempel'}</button>
+      ${existing ? '<button class="btn line block" id="rm" style="margin-top:8px">Hapus teks</button>' : ''}`, (el, close) => {
+      let fs = t.s, col = t.c; const ta = el.querySelector('#tx'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+      el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { fs = +b.dataset.fs; el.querySelectorAll('[data-fs]').forEach(q => q.classList.toggle('on', q === b)); });
+      el.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { col = b.dataset.tc; el.querySelectorAll('[data-tc]').forEach(q => q.classList.toggle('on', q === b)); });
+      el.querySelector('#ok').onclick = () => {
+        const v = ta.value.trim(); if (!v && !existing) return close(); pushHist();
+        if (existing) { if (!v) page.texts.splice(page.texts.indexOf(existing), 1); else Object.assign(existing, { v, s: fs, c: col }); }
+        else page.texts.push({ v, x, y: y - fs * 0.6, s: fs, c: col });
+        close(); drawOverlay(); persist(); };
+      el.querySelector('#rm')?.addEventListener('click', () => { pushHist(); page.texts.splice(page.texts.indexOf(existing), 1); st.sel = null; close(); drawOverlay(); persist(); });
     });
   }
 
