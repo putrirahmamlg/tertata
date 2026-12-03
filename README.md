@@ -58,9 +58,9 @@ Tanpa setup apa pun, aplikasi langsung bisa dipakai. Data tersimpan di HP saja, 
    supabase secrets set GEMINI_API_KEY=<key-kamu>
    supabase functions deploy scan-receipt
    ```
-   Opsional: `supabase secrets set AI_SCAN_QUOTA=150 GEMINI_MODEL=gemini-3.1-flash-lite`
+   Opsional: `supabase secrets set AI_SCAN_QUOTA=50 GEMINI_MODEL=gemini-3.1-flash-lite`
 
-Perkiraan biaya: ±Rp10–15 per scan. Kuota default 150 scan/bulan per pengguna, jadi biaya maksimal sekitar Rp2.000/pengguna/bulan.
+Perkiraan biaya: ±Rp25–40 per scan. Kuota default 50 scan/bulan per pengguna, jadi biaya maksimal sekitar Rp2.000/pengguna/bulan.
 
 ### 3. Hosting
 - **Vercel / Netlify** (bisa untuk repo private): Import repo → Framework "Other" → Deploy. Tidak perlu build command.

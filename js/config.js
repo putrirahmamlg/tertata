@@ -9,5 +9,5 @@ export const CONFIG = {
   // Link tempat pembeli membeli lisensi (misal halaman OrderHero / Scalev kamu)
   BUY_URL: '',
   // Kuota scan AI per bulan untuk pemegang lisensi
-  AI_SCAN_QUOTA: 150,
+  AI_SCAN_QUOTA: 50,
 };

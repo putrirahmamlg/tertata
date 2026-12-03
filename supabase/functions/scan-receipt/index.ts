@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
     if (!premium) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
 
-    const quota = Number(Deno.env.get('AI_SCAN_QUOTA') ?? 150);
+    const quota = Number(Deno.env.get('AI_SCAN_QUOTA') ?? 50);
     const month = new Date().toISOString().slice(0, 7);
     const used = p.scan_month === month ? p.scan_count : 0;
     if (used >= quota) return json({ error: `Kuota scan AI bulan ini (${quota}) sudah habis` }, 429);
