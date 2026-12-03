@@ -15,6 +15,8 @@ export const TOOLS = {
 export const DEFAULT_TOOLS = ['pena', 'stabilo', 'penghapus', 'garis', 'teks', 'stiker', 'pilih'].map(k => ({ k, on: true }))
   .concat(['pensil', 'kotak', 'lingkaran', 'laser'].map(k => ({ k, on: false })));
 export const DEFAULT_COLORS = ['#2B2B2B', '#E05A6D', '#3B82F6', '#2F9D78', '#F2A33A', '#9D6BE0'];
+// Paket stiker eksklusif pembeli (file SVG di /stickers)
+export const STICKER_PACK = ['lunas', 'gajian', 'hemat', 'sedekah', 'alhamdulillah', 'bismillah', 'penting', 'jangan-lupa', 'tagihan', 'belanja', 'me-time', 'target', 'hati', 'bintang', 'bunga', 'bulan', 'koin', 'centang', 'kilau', 'kopi', 'rumah', 'masjid', 'washi-rose', 'washi-sage', 'washi-butter'];
 export const STICKERS = ['⭐', '🌸', '💖', '✨', '🌷', '🍀', '☕', '📌', '✅', '❗', '💡', '🎯', '🎉', '🌙', '☀️', '🌈', '🐱', '🐻', '🍓', '🎀', '📚', '💪', '🕌', '🤲'];
 
 export const pset = () => ({ habits: DEFAULT_HABITS, tools: DEFAULT_TOOLS, colors: DEFAULT_COLORS, stylusOnly: false, ...(store.profile?.planner || {}) });

@@ -20,7 +20,8 @@ export function renderSettings(root) {
     <div class="card"><div class="list">
       ${row('#/akun', '👤', store.mode === 'cloud' ? 'Akun saya' : 'Masuk / Daftar', store.mode === 'cloud' ? 'Keluar, sinkronisasi' : store.cloudReady ? 'Aktifkan sinkron & mode pasangan' : 'Cloud belum dikonfigurasi')}
       ${row('#/pasangan', '💑', 'Mode pasangan', store.household ? 'Terhubung dengan ' + esc(store.partner?.name || 'pasangan') : 'Belum terhubung')}
-      ${row('#/lisensi', '✨', 'Lisensi & Scan AI', store.isPremium() ? 'Aktif' : 'Masukkan kode lisensi')}</div></div>
+      ${row('#/lisensi', '✨', 'Lisensi & Scan AI', store.isPremium() ? 'Aktif' : 'Masukkan kode lisensi')}
+      ${row('#/bonus', '🎁', 'Bonus pembeli', '3 ebook & printable + 25 stiker eksklusif')}</div></div>
     <div class="section-title"><h3>Data</h3></div>
     <div class="card"><div class="list">
       <a class="item" data-csv><div class="ico">📊</div><div class="grow"><b>Ekspor ke Excel (CSV)</b><div class="small muted">Semua transaksi</div></div></a>

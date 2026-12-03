@@ -1,7 +1,7 @@
 // Kanvas tulis tangan ala GoodNotes: pena, pensil, stabilo, penghapus, bentuk, teks, stiker, laser.
 import { esc, topbar, sheet, toast, compressImage } from '../ui.js';
-import { kv } from '../store.js';
-import { getPage, savePage, pset, savePset, TOOLS, TEMPLATES, STICKERS } from '../planner.js';
+import { kv, store } from '../store.js';
+import { getPage, savePage, pset, savePset, TOOLS, TEMPLATES, STICKERS, STICKER_PACK } from '../planner.js';
 
 const W = 1000, H = 1414, PAPER = '#FFFDF8', LINE = '#E4DCD2';
 const SIZES = { pena: [2, 3.5, 6], pensil: [1.5, 2.5, 4], stabilo: [14, 22, 32], penghapus: [14, 26, 44], garis: [2, 4, 7], kotak: [2, 4, 7], lingkaran: [2, 4, 7] };
@@ -88,6 +88,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
         (SIZES[st.tool] ? `<span style="width:10px"></span>${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${6 + i * 5}px;height:${6 + i * 5}px"></i></button>`).join('')}` : '');
     } else if (st.tool === 'penghapus') sub.innerHTML = `${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${8 + i * 6}px;height:${8 + i * 6}px;background:transparent;border:2px solid var(--text)"></i></button>`).join('')}<span class="small muted" style="margin-left:6px">Hapus goresan yang tersentuh</span><button class="btn sm ghost" data-clear style="margin-left:auto">Bersihkan</button>`;
     else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1">${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
+      ${store.isPremium() ? STICKER_PACK.map(n => `<button class="chip ${st.sticker === 'pk:' + n ? 'on' : ''}" data-st="pk:${n}"><img src="stickers/${n}.svg" style="height:20px"></button>`).join('') : `<button class="chip" data-lockpack>✨ Paket stiker eksklusif</button>`}
       ${custom.map((u, i) => `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
       <label class="chip">＋ Foto<input type="file" accept="image/*" hidden data-upst></label></div>`;
     else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Ketuk stiker/teks untuk memilih → geser, ＋/－ ukuran, ⧉ duplikat, ✏️ ubah teks, 🗑 hapus. Ketuk 2× teks untuk langsung mengubah.</span>`;
@@ -103,6 +104,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     root.querySelector('[data-newcol]')?.addEventListener('change', async e => { const c = e.target.value; st.color = c; if (!ps.colors.includes(c)) { ps.colors = [...ps.colors.slice(-9), c]; savePset({ colors: ps.colors }); } drawTools(); });
     root.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { st.size = +b.dataset.size; drawTools(); });
     root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.sticker = b.dataset.st; drawTools(); toast('Ketuk halaman untuk menempel stiker'); });
+    root.querySelector('[data-lockpack]')?.addEventListener('click', () => { toast('25 stiker eksklusif terbuka setelah lisensi aktif ✨'); location.hash = '#/lisensi'; });
     root.querySelector('[data-upst]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 320, 0.85);
       custom.push(u); await kv.set('stickers', custom.slice(-24)); st.sticker = 'img:' + (custom.length - 1); drawTools(); });
     root.querySelector('[data-clear]')?.addEventListener('click', () => { if (!page.ink.length) return; pushHist(); page.ink = []; redraw(); persist(); toast('Goresan dibersihkan (bisa diurungkan ↶)'); });
@@ -171,8 +173,10 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     e.preventDefault(); ink.setPointerCapture(e.pointerId);
     const [x, y] = pos(e); const t = st.tool;
     if (t === 'teks') return textSheet(null, x, y);
-    if (t === 'stiker') { pushHist(); const img = st.sticker.startsWith('img:') ? custom[+st.sticker.slice(4)] : null;
-      page.stickers.push(img ? { img, x: x - 60, y: y - 60, s: 120 } : { e: st.sticker, x: x - 30, y: y - 30, s: 64 }); drawOverlay(); persist(); return; }
+    if (t === 'stiker') { pushHist(); const pk = st.sticker.startsWith('pk:') ? st.sticker.slice(3) : null;
+      const img = pk ? `stickers/${pk}.svg` : st.sticker.startsWith('img:') ? custom[+st.sticker.slice(4)] : null;
+      const sw = pk ? (pk.startsWith('washi') ? 260 : STICKER_PACK.indexOf(pk) < 12 ? 200 : 110) : 120;
+      page.stickers.push(img ? { img, x: x - sw / 2, y: y - 40, s: sw } : { e: st.sticker, x: x - 30, y: y - 30, s: 64 }); drawOverlay(); persist(); return; }
     if (t === 'laser') { laserPts.push([x, y, performance.now()]); if (!laserRAF) laserLoop(); cur = { t: 'laser' }; return; }
     pushHist();
     if (t === 'penghapus') { cur = { t }; eraseAt(x, y); return; }

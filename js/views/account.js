@@ -104,7 +104,8 @@ export function renderLicense(root) {
   if (store.isPremium()) {
     root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Pro' : 'Lifetime'}</div>
       <div class="sub">${p.plan_expires_at ? 'Aktif sampai ' + new Date(p.plan_expires_at).toLocaleDateString('id-ID') : 'Aktif selamanya, terima kasih sudah mendukung!'}</div></div>
-      <div class="card"><b>Kuota Scan AI</b><p class="small muted" style="margin:4px 0 0">${p.scan_month === new Date().toISOString().slice(0, 7) ? p.scan_count : 0} / ${CONFIG.AI_SCAN_QUOTA} scan bulan ini. Kuota diperbarui tiap awal bulan.</p></div>`;
+      <div class="card"><b>Kuota Scan AI</b><p class="small muted" style="margin:4px 0 0">${p.scan_month === new Date().toISOString().slice(0, 7) ? p.scan_count : 0} / ${CONFIG.AI_SCAN_QUOTA} scan bulan ini. Kuota diperbarui tiap awal bulan.</p></div>
+      <a class="btn block" href="#/bonus">🎁 Buka bonus pembeli</a>`;
     return;
   }
   root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">
@@ -118,4 +119,19 @@ export function renderLicense(root) {
     if (error) return toast(error.message);
     await store.refreshProfile(); toast('Lisensi aktif! ✨'); store.emit();
   };
+}
+
+const BONUS_DIR = 'bonus/05a3766d7d/';
+export const BONUSES = [
+  ['💑', 'Uang Kita, Rencana Kita', 'Ebook panduan keuangan rumah tangga berdua · 14 hal.', 'Uang-Kita-Rencana-Kita.pdf'],
+  ['🗂', 'Printable Planner Pack', 'Menu mingguan, daftar belanja, anggaran, tracker cicilan & habit · A4', 'Printable-Planner-Pack.pdf'],
+  ['🤲', 'Doa Harian & Target Ibadah 30 Hari', 'Doa pilihan + pelacak ibadah 30 hari · 10 hal.', 'Doa-Harian-Target-Ibadah-30-Hari.pdf'],
+];
+export function renderBonus(root) {
+  topbar('Bonus pembeli', { back: true });
+  const ok = store.isPremium();
+  root.innerHTML = `<div class="card tint"><h2>🎁 Bonus eksklusif</h2><p class="small muted" style="margin:6px 0 0">${ok ? 'Terima kasih sudah membeli Tertata! Unduh bonusmu di bawah ini.' : 'Bonus ini terbuka setelah lisensi aktif.'}</p></div>
+    <div class="card"><div class="list">${BONUSES.map(([i, t, d, f]) => `<a class="item" ${ok ? `href="${BONUS_DIR}${f}" target="_blank" download` : 'href="#/lisensi"'} style="text-decoration:none;color:inherit"><div class="ico">${i}</div><div class="grow"><b>${t}</b><div class="small muted">${d}</div></div><span class="muted">${ok ? '⬇' : '🔒'}</span></a>`).join('')}
+      <a class="item" href="${ok ? '#/planner' : '#/lisensi'}" style="text-decoration:none;color:inherit"><div class="ico">✨</div><div class="grow"><b>25 stiker eksklusif</b><div class="small muted">Langsung ada di alat Stiker pada kanvas Planner</div></div><span class="muted">${ok ? '›' : '🔒'}</span></a></div></div>
+    ${ok ? '' : '<a class="btn block" href="#/lisensi">Masukkan kode lisensi</a>'}`;
 }
