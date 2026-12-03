@@ -87,6 +87,9 @@ section{padding:56px 0 8px}
 .price ul{padding:0;margin:18px 0 22px}
 .price li{list-style:none;padding:7px 0 7px 30px;position:relative;border-bottom:1px dashed #F0DDE2}
 .price li::before{content:"";position:absolute;left:4px;top:13px;width:12px;height:7px;border-left:2.5px solid var(--wa);border-bottom:2.5px solid var(--wa);transform:rotate(-45deg)}
+.price.full{border:2.5px solid var(--rose);margin-top:30px}
+.price.full .stamp{background:var(--rose);color:#fff}
+.pk{font-family:'Bricolage Grotesque';font-weight:800;font-size:1.15rem;color:var(--rose-d)}
 .stamp{position:absolute;right:-6px;top:-18px;transform:rotate(8deg);background:var(--butter);padding:6px 12px;border-radius:8px;font-family:'Caveat';font-size:1.3rem;font-weight:700}
 /* langkah */
 .steps{counter-reset:s;margin:18px 0 0;padding:0}
@@ -133,7 +136,7 @@ footer{text-align:center;font-size:.8rem;color:var(--soft);padding:40px 0 0}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
     Beli sekarang · Rp79.000
   </a>
-  <p class="under">Bayar via transfer, e-wallet, atau QRIS. Kode lisensi otomatis masuk ke email. <a class="ask" data-wa href="#">Ada pertanyaan? Chat admin</a></p>
+  <p class="under">Bayar via transfer, e-wallet, atau QRIS. Kode lisensi otomatis masuk ke email. <a class="ask" href="#harga" style="color:var(--rose-d)">Lihat Paket Lengkap + Program Bebas Utang →</a><a class="ask" data-wa href="#">Ada pertanyaan? Chat admin</a></p>
 </header>
 
 <section>
@@ -241,25 +244,42 @@ footer{text-align:center;font-size:.8rem;color:var(--soft);padding:40px 0 0}
 </section>
 
 <section id="harga">
-  <h2>Sekali bayar, pakai selamanya.</h2>
+  <h2>Pilih paketmu.</h2>
+  <p class="muted">Sekali bayar, pakai selamanya. Tanpa biaya bulanan.</p>
   <div class="price">
     <span class="stamp">harga promo</span>
+    <div class="pk">Paket Tertata</div>
     <div class="old">Rp149.000</div>
     <div class="now">Rp79.000</div>
-    <div class="muted">lisensi lifetime · tanpa biaya bulanan</div>
+    <div class="muted">lisensi lifetime</div>
     <ul>
       <li>Scan struk dengan AI, hingga 150× per bulan</li>
       <li>Keuangan berdua dengan pasangan</li>
       <li>Tracker ibadah lengkap & jadwal sholat</li>
-      <li>Planner, kanvas tulis tangan & buku catatan</li>
-      <li>Diary dengan pengingat momen tahunan</li>
+      <li>Planner, kanvas tulis tangan & diary</li>
       <li>7 tema kepribadian + update fitur berikutnya</li>
-      <li>Data tersinkron di HP & laptop</li>
-      <li><b>Bonus:</b> 2 ebook, printable planner pack & 25 stiker eksklusif</li>
+      <li><b>4 bonus:</b> 2 ebook, printable planner pack & 25 stiker eksklusif</li>
     </ul>
     <a class="wa" data-buy href="https://pu3digital.orderhero.id/form/tertata">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
-      Ambil promo Rp79.000
+      Ambil Paket Tertata
+    </a>
+  </div>
+  <div class="price full">
+    <span class="stamp">paling hemat</span>
+    <div class="pk">Paket Lengkap</div>
+    <div class="old">Rp128.000</div>
+    <div class="now">Rp119.000</div>
+    <div class="muted">Tertata + Program Bebas Utang & Dana Darurat 12 Bulan</div>
+    <ul>
+      <li>Semua isi Paket Tertata, termasuk 4 bonus</li>
+      <li><b>Program Bebas Utang & Dana Darurat 12 Bulan</b>: ebook + workbook langkah bulan per bulan</li>
+      <li>Kalkulator Excel: urutan pelunasan & perkiraan bulan lunas dihitung otomatis</li>
+      <li>Strategi bola salju & longsoran, plus aturan dana darurat 3 lapis</li>
+    </ul>
+    <a class="wa" data-buy-full href="https://pu3digital.orderhero.id/form/tertata-lengkap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
+      Ambil Paket Lengkap
     </a>
   </div>
 </section>
@@ -268,7 +288,7 @@ footer{text-align:center;font-size:.8rem;color:var(--soft);padding:40px 0 0}
   <h2>Cara order</h2>
   <ol class="steps">
     <li><b>Isi nama, email & nomor HP</b><span class="muted">Ketuk tombol hijau, form pembelian langsung terbuka.</span></li>
-    <li><b>Bayar Rp79.000</b><span class="muted">Pilih transfer bank, e-wallet, atau QRIS.</span></li>
+    <li><b>Bayar sesuai paket</b><span class="muted">Rp79.000 (Paket Tertata) atau Rp119.000 (Paket Lengkap). Pilih QRIS, virtual account, atau transfer bank.</span></li>
     <li><b>Kode lisensi masuk ke email</b><span class="muted">Lengkap dengan link aplikasi, cara aktivasi, dan link unduhan bonus. Langsung bisa dipakai.</span></li>
   </ol>
 </section>
@@ -307,6 +327,7 @@ footer{text-align:center;font-size:.8rem;color:var(--soft);padding:40px 0 0}
   var MSG='Halo kak, saya mau tanya soal aplikasi Tertata dulu.';
   var qs=location.search||'';
   document.querySelectorAll('[data-buy]').forEach(function(a){ a.href=FORM+qs; });
+  document.querySelectorAll('[data-buy-full]').forEach(function(a){ a.href=FORM+'-lengkap'+qs; });
   document.querySelectorAll('[data-wa]').forEach(function(a){
     a.href='https://wa.me/'+NUM+'?text='+encodeURIComponent(MSG); a.target='_blank'; a.rel='noopener';
     a.addEventListener('click',function(){ try{ if(window.fbq) fbq('track','Contact'); }catch(e){} });
