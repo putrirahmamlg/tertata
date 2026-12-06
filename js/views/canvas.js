@@ -1,7 +1,7 @@
 // Kanvas tulis tangan ala GoodNotes: pena, pensil, stabilo, penghapus, bentuk, teks, stiker, laser.
-import { esc, topbar, sheet, toast, compressImage } from '../ui.js';
+import { esc, topbar, sheet, toast, compressImage, confirmSheet } from '../ui.js';
 import { kv, store } from '../store.js';
-import { getPage, savePage, pset, savePset, TOOLS, TEMPLATES, STICKERS, STICKER_PACK } from '../planner.js';
+import { getPage, savePage, pset, savePset, TOOLS, TEMPLATES, STICKERS, STICKER_PACK, noteBase, notePageNo, notePageKey, notePageCount, addNotePage, removeNotePage } from '../planner.js';
 
 const W = 1000, H = 1414, PAPER = '#FFFDF8', LINE = '#E4DCD2';
 const SIZES = { pena: [2, 3.5, 6], pensil: [1.5, 2.5, 4], stabilo: [14, 22, 32], penghapus: [14, 26, 44], garis: [2, 4, 7], kotak: [2, 4, 7], lingkaran: [2, 4, 7] };
@@ -52,6 +52,8 @@ export function drawStroke(ctx, s) {
 export async function renderCanvas(root, key, title = 'Halaman') {
   document.body.classList.add('no-nav');
   const page = getPage(key);
+  const isNote = key.startsWith('note:'); const base = isNote ? noteBase(key) : null; const pno = isNote ? notePageNo(key) : 1;
+  if (isNote && pno > 1 && !page.created_at) { const b = getPage(base); Object.assign(page, { template: b.template, cover: b.cover, title: b.title }); }
   const ps = pset();
   const st = { tool: ps.tools.find(t => t.on && t.k !== 'pilih')?.k || 'pena', color: ps.colors[0], size: 1, sticker: '⭐', sel: null };
   let undo = [], redo = [];
@@ -62,7 +64,16 @@ export async function renderCanvas(root, key, title = 'Halaman') {
 
   topbar(esc(title), { back: true, right: `<button class="btn sm ghost" data-undo aria-label="Urungkan">↶</button><button class="btn sm ghost" data-redo aria-label="Ulangi">↷</button><button class="btn sm ghost" data-menu aria-label="Menu">⋯</button>` });
   root.innerHTML = `<div class="cv-tools" id="tools"></div><div class="cv-sub" id="sub"></div>
-    <div class="cv-wrap" id="wrap"><canvas id="bg"></canvas><canvas id="ink"></canvas><div id="ov" class="cv-ov"></div></div>`;
+    <div class="cv-wrap" id="wrap"><canvas id="bg"></canvas><canvas id="ink"></canvas><div id="ov" class="cv-ov"></div></div>
+    ${isNote ? (() => { const n = notePageCount(base); return `<div class="cv-pager"><button class="btn sm ghost" data-pg="${pno - 1}" ${pno > 1 ? '' : 'disabled'} aria-label="Halaman sebelumnya">‹</button>
+      <b class="small">Hal. ${pno} / ${n}</b><button class="btn sm ghost" data-pg="${pno + 1}" ${pno < n ? '' : 'disabled'} aria-label="Halaman berikutnya">›</button>
+      <button class="btn sm" data-addpg>＋ Halaman</button>${pno > 1 && pno === n ? `<button class="btn sm ghost" data-delpg aria-label="Hapus halaman ini">🗑</button>` : ''}</div>`; })() : ''}`;
+  if (isNote) {
+    const go = async k => { clearTimeout(saveT); await savePage(page).catch(() => {}); location.hash = '#/planner/kanvas/' + encodeURIComponent(k); };
+    root.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go(notePageKey(base, +b.dataset.pg)));
+    root.querySelector('[data-addpg]').onclick = async () => { clearTimeout(saveT); await savePage(page).catch(() => {}); const k = await addNotePage(base); toast('Halaman baru ditambahkan'); location.hash = '#/planner/kanvas/' + encodeURIComponent(k); };
+    root.querySelector('[data-delpg]')?.addEventListener('click', async () => { if (!(await confirmSheet(`Hapus halaman ${pno} beserta isinya?`))) return; clearTimeout(saveT); await removeNotePage(base, pno); location.hash = '#/planner/kanvas/' + encodeURIComponent(notePageKey(base, pno - 1)); });
+  }
   const wrap = root.querySelector('#wrap'), bg = root.querySelector('#bg'), ink = root.querySelector('#ink'), ov = root.querySelector('#ov');
   const bx = bg.getContext('2d'), ix = ink.getContext('2d');
   let scale = 1;

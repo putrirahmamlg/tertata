@@ -32,8 +32,30 @@ export const getPage = (key, defaults = {}) => mine().find(p => p.key === key) |
   { id: idFor(key), key, tasks: [], schedule: [], notes: '', habits: {}, mood: null, ink: [], stickers: [], texts: [], template: 'polos', ...defaults };
 export const savePage = page => store.save('planner_pages', { ...page, id: page.id || idFor(page.key) });
 export const removePage = id => store.remove('planner_pages', id);
-export const notebooks = () => mine().filter(p => p.key.startsWith('note:')).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+export const notebooks = () => mine().filter(p => p.key.startsWith('note:') && !p.key.includes('~p')).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 export const newNoteKey = () => 'note:' + uid();
+
+/* ---------- Buku catatan banyak halaman: note:<id> = hal. 1, note:<id>~p2 = hal. 2, dst. ---------- */
+export const noteBase = key => key.split('~p')[0];
+export const notePageNo = key => +(key.split('~p')[1] || 1);
+export const notePageKey = (base, n) => (n <= 1 ? base : `${base}~p${n}`);
+export function notePageCount(base) {
+  const subs = mine().filter(p => p.key.startsWith(base + '~p')).map(p => notePageNo(p.key));
+  return Math.max(getPage(base).meta?.pages || 1, ...subs, 1);
+}
+export async function addNotePage(base) {
+  const b = getPage(base); const n = notePageCount(base) + 1;
+  b.meta = { ...(b.meta || {}), pages: n }; await savePage(b);
+  await savePage({ ...getPage(notePageKey(base, n)), title: b.title, cover: b.cover, template: b.template });
+  return notePageKey(base, n);
+}
+export async function removeNotebook(base) {
+  for (const p of mine().filter(p => p.key === base || p.key.startsWith(base + '~p'))) await removePage(p.id);
+}
+export async function removeNotePage(base, n) { // hanya halaman terakhir (> 1) yang bisa dihapus agar nomor tidak loncat
+  const p = mine().find(x => x.key === notePageKey(base, n)); if (p) await removePage(p.id);
+  const b = getPage(base); b.meta = { ...(b.meta || {}), pages: n - 1 }; await savePage(b);
+}
 
 export const dayKey = iso => 'day:' + iso;
 export function weekStart(iso) { const d = new Date(iso + 'T00:00'); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return toISO(d); }

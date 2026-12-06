@@ -5,7 +5,7 @@ import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage
 import { shiftMonth } from '../calc.js';
 import { renderCanvas } from './canvas.js';
 import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
-import { diaryEntries } from '../planner.js';
+import { diaryEntries, noteBase, notePageNo, removeNotebook } from '../planner.js';
 
 const P = { tab: sessionStorage.getItem('ptab') || 'harian', date: todayISO(), month: todayISO().slice(0, 7), markMode: null };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -13,7 +13,7 @@ const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 export function renderPlanner(root, sub, key) {
   if (sub === 'kanvas' && key) {
     const k = decodeURIComponent(key); const pg = getPage(k);
-    const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : pg.title || 'Catatan';
+    const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : k.startsWith('note:') ? (getPage(noteBase(k)).title || 'Catatan') + (notePageNo(k) > 1 ? ` · hal. ${notePageNo(k)}` : '') : pg.title || 'Catatan';
     return renderCanvas(root, k, title);
   }
   sessionStorage.removeItem('ptab');
@@ -205,6 +205,6 @@ function editBook(nb, isNew, re) {
     el.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { nb.template = b.dataset.tp; el.querySelectorAll('[data-tp]').forEach(x => x.classList.toggle('on', x === b)); });
     el.querySelector('#s').onclick = async () => { nb.title = el.querySelector('#t').value.trim() || 'Tanpa judul'; const saved = await savePage(nb); close();
       if (isNew) location.hash = '#/planner/kanvas/' + encodeURIComponent(saved.key); else re(); };
-    el.querySelector('#d')?.addEventListener('click', async () => { close(); if (await confirmSheet('Hapus buku ini beserta isinya?')) { await removePage(nb.id); re(); } });
+    el.querySelector('#d')?.addEventListener('click', async () => { close(); if (await confirmSheet('Hapus buku ini beserta semua halamannya?')) { await removeNotebook(nb.key); re(); } });
   });
 }
