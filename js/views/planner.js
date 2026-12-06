@@ -1,12 +1,13 @@
 import { store } from '../store.js';
 import { esc, topbar, sheet, toast, todayISO, fmtDay, fmtDate, monthLabel, confirmSheet } from '../ui.js';
-import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage, notebooks, newNoteKey, dayKey, weekKey, monthKey, weekStart, addDays } from '../planner.js';
+import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage, notebooks, newNoteKey, dayKey, weekKey, monthKey, weekStart, addDays,
+  dayMarks, toggleDayMark, dayRanges, MARK_COLORS, DIARY_TAGS } from '../planner.js';
 import { shiftMonth } from '../calc.js';
 import { renderCanvas } from './canvas.js';
 import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
 import { diaryEntries } from '../planner.js';
 
-const P = { tab: sessionStorage.getItem('ptab') || 'harian', date: todayISO(), month: todayISO().slice(0, 7) };
+const P = { tab: sessionStorage.getItem('ptab') || 'harian', date: todayISO(), month: todayISO().slice(0, 7), markMode: null };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function renderPlanner(root, sub, key) {
@@ -48,6 +49,9 @@ function daily(pc, root) {
     <div class="row between"><button class="btn sm ghost" data-d="-1">‹</button><div class="center"><b>${fmtDay(P.date)}</b><div class="small muted">${fmtDate(P.date)}</div></div><button class="btn sm ghost" data-d="1">›</button></div>
     <div class="card" style="margin-top:12px"><div class="row between"><h3>Mood hari ini</h3><span class="small muted">${page.mood != null ? MOODS[page.mood][1] : ''}</span></div>
       <div class="mood" style="margin-top:10px">${MOODS.map(([e], i) => `<button class="${page.mood === i ? 'on' : ''}" data-mood="${i}">${e}</button>`).join('')}</div></div>
+    <div class="section-title"><h2>Penanda hari ini</h2><a href="#" data-marks>Atur</a></div>
+    <div class="chips" style="flex-wrap:wrap">${ps.marks.map(m => { const on = (page.meta?.marks || []).includes(m.k);
+      return `<button class="chip ${on ? 'on' : ''}" data-mk="${m.k}" style="${on ? `background:${m.c};border-color:${m.c};color:#fff` : `border-color:${m.c}`}">${m.i} ${esc(m.n)}</button>`; }).join('')}</div>
     <div class="section-title"><h2>To-do & jadwal</h2><span class="small muted">${done}/${page.tasks.length} selesai</span></div>
     <div class="card" id="tasks">${taskList(page, { withTime: true, placeholder: 'mis. Rapat 10.00 / beli kado' })}</div>
     <div class="section-title"><h2>Kebiasaan</h2><a href="#" data-habits>Atur</a></div>
@@ -62,6 +66,8 @@ function daily(pc, root) {
   pc.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { P.date = addDays(P.date, +b.dataset.d); re(); });
   pc.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => { page.mood = page.mood === +b.dataset.mood ? null : +b.dataset.mood; await savePage(page); re(); });
   pc.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { page.habits = { ...page.habits, [b.dataset.h]: !page.habits?.[b.dataset.h] }; await savePage(page); re(); });
+  pc.querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => { await toggleDayMark(P.date, b.dataset.mk); re(); });
+  pc.querySelector('[data-marks]').onclick = e => { e.preventDefault(); editMarks(re); };
   pc.querySelector('#nt').onblur = async e => { if (e.target.value !== (page.notes || '')) { page.notes = e.target.value; await savePage(page); toast('Catatan tersimpan'); } };
   pc.querySelector('[data-diary]').onclick = e => { e.preventDefault(); openDiaryEditor(null, re, P.date); };
   pc.querySelectorAll('#dy [data-edit]').forEach(b => b.onclick = () => openDiaryEditor(diaryEntries().find(x => x.id === b.dataset.edit), re));
@@ -83,6 +89,28 @@ function editHabits(done) {
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { hs.splice(+b.dataset.del, 1); draw(el, close); });
     el.querySelector('#ha').onclick = () => { const n = el.querySelector('#hn').value.trim(); if (!n) return; hs.push({ k: 'h' + Date.now().toString(36), n, i: icon }); draw(el, close); };
     el.querySelector('#ok').onclick = async () => { close(); await savePset({ habits: hs }); done(); };
+  };
+  sheet('', draw);
+}
+
+export function editMarks(done) {
+  let ms = pset().marks.map(m => ({ ...m }));
+  const IC = ['🌸', '⭐', '🌴', '🩺', '💊', '🎂', '💍', '✈️', '🏫', '💼', '🤰', '🍼', '🕋', '❤️'];
+  const draw = (el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>Penanda kalender</h2><p class="small muted" style="margin:4px 0 10px">Warna penanda muncul di kalender bulanan. Pakai untuk masa haid, jadwal kontrol, libur, atau momen apa pun.</p>
+      ${ms.map((m, i) => `<div class="card" style="padding:12px;margin:8px 0"><div class="row" style="gap:6px"><span style="font-size:1.3rem">${m.i}</span><input class="input grow" data-n="${i}" value="${esc(m.n)}" maxlength="24"/><button class="btn sm ghost" data-del="${i}" aria-label="Hapus">✕</button></div>
+        <div class="colors" style="margin-top:8px">${MARK_COLORS.map(c => `<button style="background:${c}" class="${m.c === c ? 'on' : ''}" data-c="${i}|${c}" aria-label="Warna"></button>`).join('')}</div></div>`).join('')}
+      <label class="f">Tambah penanda</label><div class="chips">${IC.map((ic, k) => `<button class="chip ${k === 0 ? 'on' : ''}" data-ic="${ic}">${ic}</button>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><input class="input grow" id="mn" placeholder="mis. Jadwal imunisasi, Arisan" maxlength="24"/><button class="btn" id="ma">＋</button></div>
+      <button class="btn block" id="ok" style="margin-top:16px">Simpan</button>`;
+    const sync = () => el.querySelectorAll('[data-n]').forEach(inp => { const v = inp.value.trim(); if (v) ms[+inp.dataset.n].n = v; });
+    let icon = IC[0];
+    el.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; el.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
+    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); const [i, c] = b.dataset.c.split('|'); ms[+i].c = c; draw(el, close); });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sync(); ms.splice(+b.dataset.del, 1); draw(el, close); });
+    el.querySelector('#ma').onclick = () => { sync(); const n = el.querySelector('#mn').value.trim(); if (!n) return el.querySelector('#mn').focus();
+      ms.push({ k: 'm' + Date.now().toString(36), n, i: icon, c: MARK_COLORS[ms.length % MARK_COLORS.length] }); draw(el, close); };
+    el.querySelector('#ok').onclick = async () => { sync(); close(); await savePset({ marks: ms }); toast('Penanda disimpan'); done(); };
   };
   sheet('', draw);
 }
@@ -115,22 +143,44 @@ function weekly(pc, root) {
 /* ---------- Bulanan ---------- */
 function monthly(pc, root) {
   const [y, m] = P.month.split('-').map(Number); const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
-  const mp = getPage(monthKey(P.month)); const re = () => renderPlanner(root);
-  const moods = {}; let cells = '';
+  const mp = getPage(monthKey(P.month)); const re = () => renderPlanner(root); const ps = pset();
+  const MK = Object.fromEntries(ps.marks.map(x => [x.k, x])); const active = P.markMode && MK[P.markMode] ? MK[P.markMode] : null; if (!active) P.markMode = null;
+  const diaryM = diaryEntries().filter(e => e.kind === 'diary' && e.date?.startsWith(P.month)).sort((a, b) => a.date.localeCompare(b.date));
+  const diaryDays = new Set(diaryM.map(e => e.date));
+  const moods = {}; const byMark = {}; let cells = '';
   for (let i = 1; i <= days; i++) { const d = `${P.month}-${String(i).padStart(2, '0')}`; const p = getPage(dayKey(d));
     if (p.mood != null) moods[p.mood] = (moods[p.mood] || 0) + 1;
-    const open = p.tasks.filter(t => !t.done).length;
-    cells += `<button data-go="${d}" style="aspect-ratio:1;border-radius:12px;border:${d === todayISO() ? '2px solid var(--accent)' : '1px solid var(--line)'};background:var(--surface);padding:2px;font-size:.78rem;position:relative">
-      <div>${i}</div><div style="font-size:.95rem;line-height:1">${p.mood != null ? MOODS[p.mood][0] : ''}</div>${open ? `<i style="position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)"></i>` : ''}</button>`; }
+    const marks = (p.meta?.marks || []).filter(k => MK[k]); marks.forEach(k => (byMark[k] = byMark[k] || []).push(d));
+    const open = p.tasks.filter(t => !t.done).length; const c0 = marks[0] && MK[marks[0]].c;
+    cells += `<button data-go="${d}" style="aspect-ratio:1;border-radius:12px;border:${d === todayISO() ? '2px solid var(--accent)' : `1px solid ${c0 || 'var(--line)'}`};background:${c0 ? `color-mix(in srgb,${c0} 26%,var(--surface))` : 'var(--surface)'};padding:2px;font-size:.78rem;position:relative">
+      <div style="${c0 ? 'font-weight:700' : ''}">${i}</div><div style="font-size:.9rem;line-height:1">${p.mood != null ? MOODS[p.mood][0] : diaryDays.has(d) ? '📖' : ''}</div>
+      ${open ? `<i style="position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)"></i>` : ''}
+      ${marks.length > 1 ? `<span style="position:absolute;bottom:3px;left:0;right:0;display:flex;gap:2px;justify-content:center">${marks.map(k => `<i style="width:5px;height:5px;border-radius:50%;background:${MK[k].c}"></i>`).join('')}</span>` : ''}</button>`; }
+  const fmtR = ([a, b]) => a === b ? `${a}` : `${a}–${b}`;
   pc.innerHTML = `
     <div class="row between"><button class="btn sm ghost" data-m="-1">‹</button><b>${monthLabel(P.month)}</b><button class="btn sm ghost" data-m="1">›</button></div>
-    <div class="card" style="margin-top:12px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center">
+    <div class="row between" style="margin-top:12px"><b class="small">Tandai tanggal</b><a href="#" class="small" data-marks>Atur penanda</a></div>
+    <div class="chips" style="margin-top:6px">${ps.marks.map(x => `<button class="chip ${P.markMode === x.k ? 'on' : ''}" data-mode="${x.k}" style="${P.markMode === x.k ? `background:${x.c};border-color:${x.c};color:#fff` : `border-color:${x.c}`}">${x.i} ${esc(x.n)}</button>`).join('')}</div>
+    ${active ? `<div class="card tint small" style="margin-top:8px;border:1.5px solid ${active.c}">${active.i} Mode <b>${esc(active.n)}</b>: ketuk tanggal untuk menandai atau menghapus tanda. <a href="#" data-stop><b>Selesai</b></a></div>` : ''}
+    <div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center">
       ${HARI.map(h => `<div class="small muted">${h}</div>`).join('')}${'<div></div>'.repeat(first)}${cells}</div>
-      <p class="small muted" style="margin:10px 0 0">• titik = ada tugas belum selesai · emoji = mood harian</p></div>
+      <p class="small muted" style="margin:10px 0 0">warna = penanda · emoji = mood · 📖 = ada diary · titik = tugas belum selesai</p></div>
+    ${Object.keys(byMark).length ? `<div class="card"><b>Penanda bulan ini</b>${ps.marks.filter(x => byMark[x.k]).map(x => `<div class="row" style="margin-top:8px;gap:10px">
+      <i style="width:12px;height:12px;border-radius:4px;background:${x.c};flex:0 0 12px"></i><span class="grow">${x.i} ${esc(x.n)}</span>
+      <span class="small"><b>${byMark[x.k].length} hari</b> <span class="muted">· tgl ${dayRanges(byMark[x.k]).map(fmtR).join(', ')}</span></span></div>`).join('')}</div>` : ''}
+    ${diaryM.length ? `<div class="card"><b>📖 Diary bulan ini</b><div class="list" style="margin-top:6px">${diaryM.map(e => { const t = DIARY_TAGS[e.meta?.tag] || DIARY_TAGS.momen;
+      const mk = (getPage(dayKey(e.date)).meta?.marks || []).filter(k => MK[k]);
+      return `<div class="item" data-go="${e.date}"><div class="ico" style="font-size:.8rem;flex-direction:column"><b>${+e.date.slice(8)}</b></div>
+        <div class="grow"><b class="small">${t[0]} ${esc(e.title || (e.notes || '').slice(0, 40) || t[1])}</b>${mk.length ? `<div class="small muted">${mk.map(k => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${MK[k].c}"></i> ${esc(MK[k].n)}`).join(' · ')}</div>` : ''}</div><span class="muted">›</span></div>`; }).join('')}</div></div>` : ''}
     ${Object.keys(moods).length ? `<div class="card"><b>Mood bulan ini</b><div class="row" style="margin-top:8px;gap:14px">${Object.entries(moods).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<span>${MOODS[i][0]} <b>${n}</b></span>`).join('')}</div></div>` : ''}
     <div class="section-title"><h2>🌟 Target bulan ini</h2></div><div class="card" id="mt">${taskList(mp, { placeholder: 'mis. Nabung 1 juta, khatam 1x' })}</div>`;
   pc.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { P.month = shiftMonth(P.month, +b.dataset.m); re(); });
-  pc.querySelectorAll('[data-go]').forEach(r => r.onclick = () => { P.date = r.dataset.go; P.tab = 'harian'; re(); });
+  pc.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { P.markMode = P.markMode === b.dataset.mode ? null : b.dataset.mode; re(); });
+  pc.querySelector('[data-stop]')?.addEventListener('click', e => { e.preventDefault(); P.markMode = null; re(); });
+  pc.querySelector('[data-marks]').onclick = e => { e.preventDefault(); editMarks(re); };
+  pc.querySelectorAll('[data-go]').forEach(r => r.onclick = async () => {
+    if (P.markMode && r.closest('.card') && r.tagName === 'BUTTON') { await toggleDayMark(r.dataset.go, P.markMode); return re(); }
+    P.date = r.dataset.go; P.tab = 'harian'; re(); });
   bindTasks(pc.querySelector('#mt'), mp, re);
 }
 

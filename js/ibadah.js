@@ -19,6 +19,22 @@ export const partnerLog = (date = todayISO()) => store.partner && store.data.iba
 
 export const sholatDone = log => SHOLAT.filter(([k]) => log.sholat?.[k] && log.sholat[k] !== 'halangan').length;
 
+/* ---------- Daftar amalan & dzikir yang bisa diatur sendiri ---------- */
+export const sunnahList = () => settings().sunnah_list || SUNNAH.map(([k, l]) => ({ k, l }));
+export const dzikirList = () => (settings().dzikir_list?.length ? settings().dzikir_list : DZIKIR);
+export const newKey = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+// Skor ibadah harian untuk grafik: wajib (sholat 5 waktu + puasa Ramadhan/qadha) dan sunnah
+// (amalan yang dicentang, tilawah, dzikir, puasa sunnah).
+export function ibadahScore(log) {
+  const puasaWajib = log.puasa === 'ramadhan' || log.puasa === 'qadha';
+  const wajib = sholatDone(log) + (puasaWajib ? 1 : 0);
+  const amalan = Object.values(log.sunnah || {}).filter(Boolean).length;
+  const dz = Object.values(log.dzikir || {}).reduce((a, b) => a + (+b || 0), 0);
+  const sunnah = amalan + ((+log.tilawah || 0) > 0 ? 1 : 0) + (dz > 0 ? 1 : 0) + (log.puasa && !puasaWajib ? 1 : 0);
+  return { wajib, sunnah, total: wajib + sunnah, amalan, tilawah: +log.tilawah || 0, dzikir: dz };
+}
+
 export function streak() {
   let n = 0; const d = new Date();
   const iso = x => new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);

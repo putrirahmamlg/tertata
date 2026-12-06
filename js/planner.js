@@ -19,7 +19,11 @@ export const DEFAULT_COLORS = ['#2B2B2B', '#E05A6D', '#3B82F6', '#2F9D78', '#F2A
 export const STICKER_PACK = ['lunas', 'gajian', 'hemat', 'sedekah', 'alhamdulillah', 'bismillah', 'penting', 'jangan-lupa', 'tagihan', 'belanja', 'me-time', 'target', 'hati', 'bintang', 'bunga', 'bulan', 'koin', 'centang', 'kilau', 'kopi', 'rumah', 'masjid', 'washi-rose', 'washi-sage', 'washi-butter'];
 export const STICKERS = ['⭐', '🌸', '💖', '✨', '🌷', '🍀', '☕', '📌', '✅', '❗', '💡', '🎯', '🎉', '🌙', '☀️', '🌈', '🐱', '🐻', '🍓', '🎀', '📚', '💪', '🕌', '🤲'];
 
-export const pset = () => ({ habits: DEFAULT_HABITS, tools: DEFAULT_TOOLS, colors: DEFAULT_COLORS, stylusOnly: false, ...(store.profile?.planner || {}) });
+// Penanda warna di kalender bulanan (mis. masa haid). Bisa diubah/ditambah pengguna.
+export const DEFAULT_MARKS = [{ k: 'haid', n: 'Haid', i: '🌸', c: '#E05A6D' }, { k: 'penting', n: 'Momen penting', i: '⭐', c: '#F2A33A' },
+  { k: 'libur', n: 'Libur / cuti', i: '🌴', c: '#2F9D78' }, { k: 'sehat', n: 'Kontrol / sakit', i: '🩺', c: '#3B82F6' }];
+export const MARK_COLORS = ['#E05A6D', '#F2A33A', '#2F9D78', '#3B82F6', '#9D6BE0', '#E88AA6', '#2F8F9D', '#8A6B4E'];
+export const pset = () => ({ habits: DEFAULT_HABITS, tools: DEFAULT_TOOLS, colors: DEFAULT_COLORS, stylusOnly: false, marks: DEFAULT_MARKS, ...(store.profile?.planner || {}) });
 export const savePset = patch => store.saveProfile({ planner: { ...pset(), ...patch } });
 
 const mine = () => store.data.planner_pages.filter(p => store.mode !== 'cloud' || p.owner_id === store.user.id);
@@ -37,6 +41,19 @@ export const toISO = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString(
 export const addDays = (iso, n) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return toISO(d); };
 export const weekKey = iso => 'week:' + weekStart(iso);
 export const monthKey = ym => 'month:' + ym;
+
+/* ---------- Penanda tanggal (disimpan di meta halaman harian) ---------- */
+export const dayMarks = iso => getPage(dayKey(iso)).meta?.marks || [];
+export async function setDayMarks(iso, marks) {
+  const p = getPage(dayKey(iso)); p.meta = { ...(p.meta || {}), marks: [...new Set(marks)] }; p.date = p.date || iso; return savePage(p);
+}
+export const toggleDayMark = (iso, k) => { const m = dayMarks(iso); return setDayMarks(iso, m.includes(k) ? m.filter(x => x !== k) : [...m, k]); };
+// Kelompokkan tanggal berurutan jadi rentang: ['2026-12-03','2026-12-04','2026-12-05','2026-12-09'] → [[3,5],[9,9]]
+export function dayRanges(isos) {
+  const n = isos.map(d => +d.slice(8)).sort((a, b) => a - b); const out = [];
+  for (const x of n) { const last = out[out.length - 1]; if (last && x === last[1] + 1) last[1] = x; else out.push([x, x]); }
+  return out;
+}
 
 /* ---------- Diary / buku harian ---------- */
 export const DIARY_TAGS = {

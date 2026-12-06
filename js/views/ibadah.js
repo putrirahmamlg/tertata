@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, monthLabel } from '../ui.js';
 import { SHOLAT, STATUS, SUNNAH, PUASA, QURAN_PAGES, SURAH, DZIKIR, settings, saveSettings, getLog, saveLog, myLogs, partnerLog,
-  sholatDone, streak, lastDays, jadwalHariIni, nextPrayer, fmtMins, startReminder } from '../ibadah.js';
+  sholatDone, streak, lastDays, jadwalHariIni, nextPrayer, fmtMins, startReminder, sunnahList, dzikirList, newKey, ibadahScore } from '../ibadah.js';
 import { txOf, thisMonth, myCategories, shiftMonth } from '../calc.js';
 import { openTxForm } from './finance.js';
 
@@ -28,12 +28,17 @@ async function renderMain(root) {
     <div class="card"><div class="list">${SHOLAT.map(([k, label]) => { const v = log.sholat?.[k];
       return `<div class="item" data-s="${k}"><div class="ico" style="${v ? 'background:color-mix(in srgb,var(--accent) 20%,var(--surface))' : ''}">${v ? STATUS[v][0] : '○'}</div>
         <div class="grow"><b>${label}</b><div class="small muted" data-t="${k}">${v ? STATUS[v][1] : 'Belum dicatat'}</div></div><span class="muted small" data-time="${k}"></span></div>`; }).join('')}</div></div>
-    <div class="section-title"><h2>Amalan sunnah</h2></div>
-    <div class="chips" style="flex-wrap:wrap">${SUNNAH.map(([k, l]) => `<button class="chip ${log.sunnah?.[k] ? 'on' : ''}" data-su="${k}">${l}</button>`).join('')}</div>
-    <div class="section-title"><h2>7 hari terakhir</h2></div>
-    <div class="card"><div class="row between" style="align-items:flex-end">${week.map(({ iso, d, log: l }) => { const n = sholatDone(l);
-      return `<div class="center" style="flex:1"><div style="height:64px;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;max-width:22px;height:${Math.max(4, n * 12.8)}px;border-radius:6px;background:var(--accent);opacity:${n === 5 ? 1 : n ? .5 : .15}"></div></div>
-        <div class="small ${iso === todayISO() ? '' : 'muted'}" style="margin-top:4px;${iso === todayISO() ? 'font-weight:700' : ''}">${HARI3[d.getDay()]}</div><div class="small muted">${n}/5</div></div>`; }).join('')}</div></div>
+    <div class="section-title"><h2>Amalan sunnah</h2><a href="#" data-atur-sunnah>Atur</a></div>
+    <div class="chips" style="flex-wrap:wrap">${sunnahList().map(x => `<button class="chip ${log.sunnah?.[x.k] ? 'on' : ''}" data-su="${x.k}">${esc(x.l)}</button>`).join('') || '<span class="small muted">Belum ada amalan. Ketuk "Atur" untuk menambah.</span>'}</div>
+    <div class="section-title"><h2>7 hari terakhir</h2><span class="small muted">${week.reduce((a, x) => a + ibadahScore(x.log).total, 0)} ibadah</span></div>
+    <div class="card">${(() => { const sc = week.map(x => ibadahScore(x.log)); const max = Math.max(8, ...sc.map(x => x.total));
+      return `<div class="row between" style="align-items:flex-end">${week.map(({ iso, d }, i) => { const v = sc[i]; const H = 84;
+        return `<div class="center" style="flex:1"><div style="height:${H}px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center">
+          ${v.sunnah ? `<div style="width:60%;max-width:22px;height:${(v.sunnah / max) * H}px;border-radius:6px 6px 0 0;background:var(--accent2,#8FB9A8)"></div>` : ''}
+          <div style="width:60%;max-width:22px;height:${Math.max(v.total ? 0 : 4, (v.wajib / max) * H)}px;border-radius:${v.sunnah ? '0 0 6px 6px' : '6px'};background:var(--accent);opacity:${v.total ? 1 : .15}"></div></div>
+          <div class="small ${iso === todayISO() ? '' : 'muted'}" style="margin-top:4px;${iso === todayISO() ? 'font-weight:700' : ''}">${HARI3[d.getDay()]}</div><div class="small muted">${v.total}</div></div>`; }).join('')}</div>
+        <div class="row small muted" style="gap:14px;margin-top:10px;justify-content:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);vertical-align:-1px"></i> Wajib</span>
+          <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2,#8FB9A8);vertical-align:-1px"></i> Sunnah (amalan, tilawah, dzikir, puasa)</span></div>`; })()}</div>
     ${store.household && store.partner ? `<div class="card tint" style="margin-top:12px"><div class="row"><div style="font-size:1.6rem">💑</div><div class="grow"><b>${esc(store.partner.name || 'Pasangan')} hari ini</b>
       <div class="small muted">${pl ? `Sholat ${sholatDone(pl)}/5${pl.tilawah ? ` · tilawah ${pl.tilawah} hlm` : ''}${pl.puasa ? ' · puasa' : ''}` : 'Belum ada catatan'}</div></div>
       <button class="btn sm" data-nudge>Ingatkan</button></div></div>` : ''}
@@ -48,6 +53,7 @@ async function renderMain(root) {
 
   root.querySelectorAll('[data-s]').forEach(r => r.onclick = () => pickStatus(r.dataset.s));
   root.querySelectorAll('[data-su]').forEach(b => b.onclick = async () => { const l = getLog(); l.sunnah = { ...l.sunnah, [b.dataset.su]: !l.sunnah?.[b.dataset.su] }; await saveLog(l); });
+  root.querySelector('[data-atur-sunnah]').onclick = e => { e.preventDefault(); editSunnah(); };
   root.querySelector('[data-sedekah]').onclick = () => openTxForm({ type: 'expense', category_id: sedekah?.id, merchant: 'Sedekah' });
   root.querySelector('[data-nudge]')?.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(`Sayang, sudah sholat belum? 🤍 Yuk catat di ${location.origin + location.pathname}#/ibadah`)));
 
@@ -62,6 +68,30 @@ async function renderMain(root) {
       SHOLAT.forEach(([k]) => { const t = root.querySelector(`[data-time="${k}"]`); if (t) t.textContent = j.today.times[k]; });
     } catch (e) { const el = root.querySelector('#jadwal'); if (el) el.innerHTML = `<div class="sub">📍 ${esc(s.loc.label || s.loc.city)}</div><p>${esc(e.message)}. Periksa koneksi internet.</p>`; }
   }
+}
+
+/* ---------- Atur amalan sunnah ---------- */
+const SUNNAH_IC = ['🌙', '☀️', '🤲', '✨', '📖', '📗', '🌅', '🌇', '🕌', '💧', '🧕', '💝', '📿', '🌿'];
+function editSunnah() {
+  let list = sunnahList().map(x => ({ ...x }));
+  const draw = (el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>Amalan sunnah</h2><p class="small muted" style="margin:4px 0 10px">Sesuaikan dengan kebiasaanmu. Ubah nama langsung di kolomnya, hapus yang tidak dipakai, atau tambah yang baru.</p>
+      <div class="list">${list.map((x, i) => `<div class="item" style="cursor:default;gap:6px"><input class="input grow" data-l="${i}" value="${esc(x.l)}" maxlength="40"/>
+        <button class="btn sm ghost" data-up="${i}" aria-label="Naikkan" ${i ? '' : 'disabled'}>↑</button><button class="btn sm ghost" data-del="${i}" aria-label="Hapus">✕</button></div>`).join('') || '<p class="small muted">Daftar kosong.</p>'}</div>
+      <label class="f">Tambah amalan</label><div class="chips">${SUNNAH_IC.map((ic, k) => `<button class="chip ${k === 0 ? 'on' : ''}" data-ic="${ic}">${ic}</button>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><input class="input grow" id="sn" placeholder="mis. Sholat hajat, Baca Yasin, Puasa Daud" maxlength="36"/><button class="btn" id="sa">＋</button></div>
+      <button class="btn block" id="ok" style="margin-top:16px">Simpan</button>
+      <button class="btn line block" id="rs" style="margin-top:8px">Kembalikan daftar bawaan</button>`;
+    const sync = () => el.querySelectorAll('[data-l]').forEach(inp => { const v = inp.value.trim(); if (v) list[+inp.dataset.l].l = v; });
+    let icon = SUNNAH_IC[0];
+    el.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; el.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sync(); list.splice(+b.dataset.del, 1); draw(el, close); });
+    el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { sync(); const i = +b.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(el, close); });
+    el.querySelector('#sa').onclick = () => { sync(); const n = el.querySelector('#sn').value.trim(); if (!n) return el.querySelector('#sn').focus(); list.push({ k: newKey('s_'), l: `${icon} ${n}` }); draw(el, close); };
+    el.querySelector('#ok').onclick = async () => { sync(); close(); await saveSettings({ sunnah_list: list }); toast('Amalan sunnah disimpan 🤍'); };
+    el.querySelector('#rs').onclick = async () => { close(); await saveSettings({ sunnah_list: null }); toast('Kembali ke daftar bawaan'); };
+  };
+  sheet('', draw);
 }
 
 function pickStatus(k) {
@@ -161,17 +191,19 @@ async function renderPuasa(root) {
 /* ---------- Dzikir ---------- */
 let dz = 0;
 function renderDzikir(root) {
-  topbar('Dzikir', { back: true });
-  const log = getLog(); const d = DZIKIR[dz]; const n = log.dzikir?.[d.k] || 0; const r = n % d.n; const rounds = Math.floor(n / d.n);
+  topbar('Dzikir', { back: true, right: `<button class="btn sm ghost" data-atur-dz>⚙️ Atur bacaan</button>` });
+  const LIST = dzikirList(); if (dz >= LIST.length) dz = 0;
+  const log = getLog(); const d = LIST[dz]; const n = log.dzikir?.[d.k] || 0; const r = n % d.n; const rounds = Math.floor(n / d.n);
   const C = 2 * Math.PI * 110;
-  root.innerHTML = `<div class="chips">${DZIKIR.map((x, i) => `<button class="chip ${i === dz ? 'on' : ''}" data-z="${i}">${x.l}</button>`).join('')}</div>
+  root.innerHTML = `<div class="chips">${LIST.map((x, i) => `<button class="chip ${i === dz ? 'on' : ''}" data-z="${i}">${esc(x.l)}</button>`).join('')}</div>
     <button id="tap" style="display:block;margin:24px auto 10px;width:260px;height:260px;border-radius:50%;border:0;background:var(--surface);box-shadow:0 14px 40px -18px var(--accent);position:relative;cursor:pointer;touch-action:manipulation">
       <svg viewBox="0 0 240 240" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="120" cy="120" r="110" fill="none" stroke="var(--surface2)" stroke-width="10"/>
         <circle id="ring" cx="120" cy="120" r="110" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(r / d.n) * C} ${C}" transform="rotate(-90 120 120)"/></svg>
-      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl">${d.ar}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small muted">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
+      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl;padding:0 26px;line-height:1.5">${d.ar ? esc(d.ar) : `<span style="font-family:var(--heading);direction:ltr;font-size:1.1rem">${esc(d.l)}</span>`}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small muted">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
     <p class="center small muted">Ketuk lingkaran untuk menghitung. HP bergetar setiap ${d.n} hitungan.</p>
-    <div class="card"><b>Total hari ini</b><div class="list">${DZIKIR.map(x => `<div class="row between small" style="padding:6px 0"><span>${x.l}</span><b>${log.dzikir?.[x.k] || 0}</b></div>`).join('')}</div>
-      <button class="btn line sm" data-reset style="margin-top:8px">Reset ${d.l}</button></div>`;
+    <div class="card"><b>Total hari ini</b><div class="list">${LIST.map(x => `<div class="row between small" style="padding:6px 0"><span>${esc(x.l)}</span><b>${log.dzikir?.[x.k] || 0}</b></div>`).join('')}</div>
+      <button class="btn line sm" data-reset style="margin-top:8px">Reset ${esc(d.l)}</button></div>`;
+  document.querySelector('[data-atur-dz]').onclick = () => editDzikir(() => renderDzikir(root));
   root.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { dz = +b.dataset.z; renderDzikir(root); });
   let pending = 0, t;
   root.querySelector('#tap').onclick = () => {
@@ -183,6 +215,27 @@ function renderDzikir(root) {
     clearTimeout(t); t = setTimeout(() => saveLog(getLog()), 1200);
   };
   root.querySelector('[data-reset]').onclick = async () => { const l = getLog(); l.dzikir = { ...l.dzikir, [d.k]: 0 }; await saveLog(l); };
+}
+
+function editDzikir(done) {
+  let list = dzikirList().map(x => ({ ...x }));
+  const draw = (el, close) => {
+    el.innerHTML = `<div class="grab"></div><h2>Bacaan dzikir</h2><p class="small muted" style="margin:4px 0 10px">Atur bacaan dan target hitungannya sesuai wirid harianmu. Tulisan Arab boleh dikosongkan.</p>
+      ${list.map((x, i) => `<div class="card" style="padding:12px;margin:8px 0">
+        <div class="row" style="gap:6px"><input class="input grow" data-l="${i}" value="${esc(x.l)}" placeholder="Nama bacaan, mis. Subhanallah" maxlength="40"/><button class="btn sm ghost" data-del="${i}" aria-label="Hapus">✕</button></div>
+        <input class="input" data-ar="${i}" value="${esc(x.ar || '')}" placeholder="Tulisan Arab (opsional)" dir="rtl" style="margin-top:6px"/>
+        <div class="row" style="margin-top:6px;gap:8px"><span class="small muted">Target</span><input class="input" data-n="${i}" value="${x.n}" inputmode="numeric" style="width:90px"/><span class="small muted">kali per putaran</span></div></div>`).join('')}
+      <button class="btn ghost block" id="add" style="margin-top:6px">＋ Tambah bacaan</button>
+      <button class="btn block" id="ok" style="margin-top:12px">Simpan</button>
+      <button class="btn line block" id="rs" style="margin-top:8px">Kembalikan bacaan bawaan</button>`;
+    const sync = () => list.forEach((x, i) => { const l = el.querySelector(`[data-l="${i}"]`)?.value.trim(); if (l) x.l = l;
+      x.ar = el.querySelector(`[data-ar="${i}"]`)?.value.trim() || ''; x.n = Math.max(1, Math.min(10000, parseInt(el.querySelector(`[data-n="${i}"]`)?.value) || 33)); });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sync(); if (list.length <= 1) return toast('Sisakan minimal satu bacaan'); list.splice(+b.dataset.del, 1); draw(el, close); });
+    el.querySelector('#add').onclick = () => { sync(); list.push({ k: newKey('d_'), l: '', ar: '', n: 33 }); draw(el, close); setTimeout(() => el.querySelector(`[data-l="${list.length - 1}"]`)?.focus(), 50); };
+    el.querySelector('#ok').onclick = async () => { sync(); list = list.filter(x => x.l); if (!list.length) return toast('Isi minimal satu bacaan'); close(); dz = 0; await saveSettings({ dzikir_list: list }); toast('Bacaan dzikir disimpan 📿'); done(); };
+    el.querySelector('#rs').onclick = async () => { close(); dz = 0; await saveSettings({ dzikir_list: null }); toast('Kembali ke bacaan bawaan'); done(); };
+  };
+  sheet('', draw);
 }
 
 /* ---------- Hafalan ---------- */
