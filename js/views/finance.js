@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf } from '../calc.js';
+import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf, walletsTotal } from '../calc.js';
 import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
 
@@ -34,7 +34,8 @@ export function renderFinance(root) {
     ${wallets.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${fState.wallet === 'all' ? 'on' : ''}" data-w="all">Semua</button>
       ${wallets.map(w => `<button class="chip ${fState.wallet === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div>` : ''}
     <div class="hero"><div class="sub">Sisa bulan ini</div><div class="big">${rp(s.net)}</div>
-      <div class="stats"><div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div></div>
+      <div class="stats"><div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
+      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</a></div>
     <div class="grid2" style="margin-top:12px">
       <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
     <div class="grid2" style="margin-top:12px">

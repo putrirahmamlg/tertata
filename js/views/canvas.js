@@ -90,7 +90,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1">${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
       ${store.isPremium() ? STICKER_PACK.map(n => `<button class="chip ${st.sticker === 'pk:' + n ? 'on' : ''}" data-st="pk:${n}"><img src="stickers/${n}.svg" style="height:20px"></button>`).join('') : `<button class="chip" data-lockpack>✨ Paket stiker eksklusif</button>`}
       ${custom.map((u, i) => `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
-      <label class="chip">＋ Foto<input type="file" accept="image/*" hidden data-upst></label></div>`;
+      <label class="chip">📷 Tambah foto/gambar<input type="file" accept="image/*" hidden data-upst></label></div>`;
     else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Ketuk stiker/teks untuk memilih → geser, ＋/－ ukuran, ⧉ duplikat, ✏️ ubah teks, 🗑 hapus. Ketuk 2× teks untuk langsung mengubah.</span>`;
     else if (st.tool === 'laser') sub.innerHTML = `<span class="small muted">Tunjuk sesuatu, jejaknya hilang sendiri. Cocok saat presentasi.</span>`;
     else sub.innerHTML = '';
@@ -105,7 +105,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     root.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { st.size = +b.dataset.size; drawTools(); });
     root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.sticker = b.dataset.st; drawTools(); toast('Ketuk halaman untuk menempel stiker'); });
     root.querySelector('[data-lockpack]')?.addEventListener('click', () => { toast('25 stiker eksklusif terbuka setelah lisensi aktif ✨'); location.hash = '#/lisensi'; });
-    root.querySelector('[data-upst]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 320, 0.85);
+    root.querySelector('[data-upst]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 900, 0.82);
       custom.push(u); await kv.set('stickers', custom.slice(-24)); st.sticker = 'img:' + (custom.length - 1); drawTools(); });
     root.querySelector('[data-clear]')?.addEventListener('click', () => { if (!page.ink.length) return; pushHist(); page.ink = []; redraw(); persist(); toast('Goresan dibersihkan (bisa diurungkan ↶)'); });
     root.querySelector('[data-cfg]').onclick = toolSettings;
@@ -132,7 +132,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
         pushHist();
         if (act === 'del') { page[kind].splice(i, 1); st.sel = null; }
         else if (act === 'dup') { page[kind].push({ ...o, x: Math.min(W - 60, o.x + 30), y: Math.min(H - 60, o.y + 30) }); st.sel = { kind, i: page[kind].length - 1 }; }
-        else { const f = act === 'bigger' ? 1.2 : 1 / 1.2; o.s = Math.max(12, Math.min(400, Math.round(o.s * f))); }
+        else { const f = act === 'bigger' ? 1.2 : 1 / 1.2; o.s = Math.max(12, Math.min(900, Math.round(o.s * f))); }
         drawOverlay(); persist();
       }));
       let lastTap = 0;

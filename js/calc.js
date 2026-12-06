@@ -18,6 +18,8 @@ export function summary(month = thisMonth(), wallet) {
 export function totalBalance() {
   let b = 0; store.data.transactions.forEach(t => (b += t.type === 'income' ? +t.amount : -t.amount)); return b;
 }
+// Saldo berjalan semua bulan (sama dengan angka di menu Dompet), termasuk sisa bulan-bulan lalu
+export const walletsTotal = (wallet) => txOf({ wallet }).reduce((s, t) => s + (t.type === 'income' ? +t.amount : -t.amount), 0);
 export function byCategory(month = thisMonth(), wallet) {
   const m = {}; txOf({ month, wallet }).filter(t => t.type === 'expense').forEach(t => (m[t.category_id] = (m[t.category_id] || 0) + +t.amount));
   return Object.entries(m).map(([id, v]) => ({ cat: catById(id), id, v })).sort((a, b) => b.v - a.v);
