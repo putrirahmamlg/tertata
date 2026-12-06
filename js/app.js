@@ -23,7 +23,8 @@ const routes = {
 
 const view = () => document.getElementById('view');
 
-async function route() {
+async function route(keepScroll = false) {
+  const y = window.scrollY;
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'beranda').split('/');
   document.getElementById('sheet-root').innerHTML = '';
   const needOnb = !store.profile?.onboarded;
@@ -32,18 +33,19 @@ async function route() {
   document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'budget' || name === 'target' || name === 'dompet') && a.dataset.nav === 'keuangan'));
   const fn = routes[name] || renderHome;
   view().innerHTML = '';
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
   await fn(view(), ...params);
+  if (keepScroll) window.scrollTo(0, y); // perubahan data (centang, simpan) tidak melempar layar ke atas
 }
 export const rerender = () => route();
 
 let rerenderT;
-store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(); }, 60); });
+store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(true); }, 60); });
 
 window.addEventListener('partner-tx', e => {
   const t = e.detail; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);
 });
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 
 (async function boot() {
   try { await store.init(); } catch (e) { console.error(e); }

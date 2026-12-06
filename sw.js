@@ -1,5 +1,5 @@
 // Service worker: aplikasi tetap bisa dibuka tanpa internet.
-const CACHE = 'tertata-v9';
+const CACHE = 'tertata-v10';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/config.js', 'js/store.js', 'js/ui.js', 'js/themes.js', 'js/calc.js', 'js/charts.js', 'js/ocr.js',
   'js/views/home.js', 'js/views/finance.js', 'js/views/scan.js', 'js/views/settings.js', 'js/views/account.js', 'js/views/onboarding.js', 'js/views/soon.js', 'js/views/ibadah.js', 'js/ibadah.js', 'js/planner.js', 'js/views/planner.js', 'js/views/canvas.js', 'js/views/diary.js', 'js/reminders.js', 'js/views/reminders.js'];
