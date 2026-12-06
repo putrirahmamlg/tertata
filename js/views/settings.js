@@ -15,7 +15,7 @@ export function renderSettings(root) {
       <div class="grow"><h2>${esc(p.name || '')}</h2><div class="small muted">${store.mode === 'cloud' ? esc(store.user.email) : 'Mode lokal (tanpa akun)'} · <span class="badge ${store.isPremium() ? '' : 'soft'}">${plan}</span></div></div>
       <button class="btn sm ghost" data-name>Ubah</button></div>
     <div class="section-title"><h3>Tampilan</h3></div>
-    <div class="card"><div class="list">${row('#/tema', '🎨', 'Tema & gaya', 'Warna, font, sudut, pola latar')}${row('#/widget', '🧩', 'Susun beranda', 'Tampilkan / sembunyikan & urutkan kartu')}</div></div>
+    <div class="card"><div class="list">${row('#/tema', '🎨', 'Tema & gaya', 'Warna, font, sudut, pola latar')}${row('#/widget', '🧩', 'Susun beranda', 'Tampilkan / sembunyikan & urutkan kartu')}${row('#/pengingat', '🔔', 'Pengingat & bunyi', 'Waktu sholat dan to-do berjam')}</div></div>
     <div class="section-title"><h3>Akun</h3></div>
     <div class="card"><div class="list">
       ${row('#/akun', '👤', store.mode === 'cloud' ? 'Akun saya' : 'Masuk / Daftar', store.mode === 'cloud' ? 'Keluar, sinkronisasi' : store.cloudReady ? 'Aktifkan sinkron & mode pasangan' : 'Cloud belum dikonfigurasi')}

@@ -52,7 +52,7 @@ function daily(pc, root) {
     <div class="section-title"><h2>Penanda hari ini</h2><a href="#" data-marks>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${ps.marks.map(m => { const on = (page.meta?.marks || []).includes(m.k);
       return `<button class="chip ${on ? 'on' : ''}" data-mk="${m.k}" style="${on ? `background:${m.c};border-color:${m.c};color:#fff` : `border-color:${m.c}`}">${m.i} ${esc(m.n)}</button>`; }).join('')}</div>
-    <div class="section-title"><h2>To-do & jadwal</h2><span class="small muted">${done}/${page.tasks.length} selesai</span></div>
+    <div class="section-title"><h2>To-do & jadwal</h2><span class="small muted">${done}/${page.tasks.length} selesai · <a href="#/pengingat">🔔 Pengingat</a></span></div>
     <div class="card" id="tasks">${taskList(page, { withTime: true, placeholder: 'mis. Rapat 10.00 / beli kado' })}</div>
     <div class="section-title"><h2>Kebiasaan</h2><a href="#" data-habits>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${ps.habits.map(h => `<button class="chip ${page.habits?.[h.k] ? 'on' : ''}" data-h="${h.k}">${h.i} ${esc(h.n)}</button>`).join('')}</div>

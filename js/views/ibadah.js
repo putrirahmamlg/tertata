@@ -59,7 +59,7 @@ async function renderMain(root) {
 
   if (s.loc) {
     try {
-      const j = await jadwalHariIni(); const n = nextPrayer(j); startReminder(j);
+      const j = await jadwalHariIni(); const n = nextPrayer(j);
       const el = root.querySelector('#jadwal'); if (!el) return;
       el.innerHTML = `<div class="row between"><span class="sub">📍 ${esc(s.loc.label || s.loc.city)}</span><span class="sub">${esc(j.today?.hijri || '')}</span></div>
         ${n ? `<div class="sub" style="margin-top:8px">${n.besok ? 'Besok, ' : ''}menuju ${n.label}</div><div class="big">${n.time}</div><div class="sub">${fmtMins(n.mins)} lagi</div>` : ''}
@@ -110,8 +110,7 @@ function renderLokasi(root) {
   root.innerHTML = `<div class="card"><b>📍 Lokasi jadwal sholat</b><p class="small muted">Sekarang: ${s.loc ? esc(s.loc.label || s.loc.city) : 'belum diatur'} · metode Kemenag RI</p>
       <button class="btn block" data-gps>Gunakan lokasi HP</button>
       <label class="f">atau ketik nama kota</label><div class="row"><input class="input grow" id="city" placeholder="mis. Malang" value="${esc(s.loc?.city || '')}"/><button class="btn" data-city>Simpan</button></div></div>
-    <div class="card"><label class="row"><span class="grow"><b>🔔 Pengingat waktu sholat</b><div class="small muted">Notifikasi muncul saat aplikasi terbuka atau berjalan di latar.</div></span>
-      <span class="toggle"><input type="checkbox" id="nt" ${s.notif ? 'checked' : ''}/><span></span></span></label></div>`;
+    <a class="card row" href="#/pengingat" style="text-decoration:none;color:inherit"><div class="ico">🔔</div><div class="grow"><b>Pengingat & bunyi</b><div class="small muted">${s.notif ? 'Pengingat sholat aktif' : 'Pengingat sholat belum aktif'} · atur bunyi & pengingat to-do</div></div><span class="muted">›</span></a>`;
   root.querySelector('[data-gps]').onclick = () => {
     if (!navigator.geolocation) return toast('HP tidak mendukung lokasi');
     toast('Mengambil lokasi…');
@@ -120,10 +119,7 @@ function renderLokasi(root) {
   };
   root.querySelector('[data-city]').onclick = async () => { const c = root.querySelector('#city').value.trim(); if (!c) return;
     await saveSettings({ loc: { city: c, label: c } }); toast('Lokasi disimpan'); location.hash = '#/ibadah'; };
-  root.querySelector('#nt').onchange = async e => {
-    if (e.target.checked && 'Notification' in window) { const p = await Notification.requestPermission(); if (p !== 'granted') { e.target.checked = false; return toast('Izin notifikasi ditolak'); } }
-    await saveSettings({ notif: e.target.checked }); toast(e.target.checked ? 'Pengingat aktif 🔔' : 'Pengingat dimatikan');
-  };
+
 }
 
 /* ---------- Tilawah ---------- */

@@ -7,6 +7,8 @@ import { renderFinance, renderBudget, renderGoals, renderTxDetail, renderWallets
 import { renderScan } from './views/scan.js';
 import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings.js';
 import { renderAccount, renderCouple, renderLicense, renderBonus } from './views/account.js';
+import { renderReminders } from './views/reminders.js';
+import { start as startReminders } from './reminders.js';
 import { renderSoon } from './views/soon.js';
 import { renderIbadah } from './views/ibadah.js';
 import { renderPlanner } from './views/planner.js';
@@ -15,7 +17,7 @@ const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
-  ibadah: renderIbadah,
+  ibadah: renderIbadah, pengingat: renderReminders,
   planner: renderPlanner,
 };
 
@@ -47,5 +49,6 @@ window.addEventListener('hashchange', route);
   try { await store.init(); } catch (e) { console.error(e); }
   applyTheme(store.profile?.theme);
   route();
+  startReminders().catch(e => console.warn('pengingat', e));
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -147,3 +147,14 @@ body.no-nav .bottomnav{display:none}
 .cv-bar{position:absolute;left:0;bottom:calc(100% + 8px);display:flex;gap:4px;background:var(--text);padding:4px;border-radius:12px;box-shadow:0 6px 16px -6px rgba(0,0,0,.5);z-index:3;white-space:nowrap}
 .cv-bar button{border:0;background:transparent;color:var(--bg);font-size:.85rem;padding:6px 9px;border-radius:8px;font-weight:600}
 .cv-bar button.del{background:var(--expense);color:#fff}
+
+/* pop-up pengingat */
+.rm-banner{position:fixed;inset:0;z-index:9999;background:rgba(20,10,20,.45);display:flex;align-items:center;justify-content:center;padding:24px;animation:rmIn .2s ease-out}
+.rm-card{width:100%;max-width:360px;background:var(--surface);color:var(--text);border-radius:calc(var(--radius) * 1.2);padding:24px 20px 18px;text-align:center;box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+.rm-ic{font-size:2.6rem;animation:rmRing 1s ease-in-out 3}
+.rm-t{font-family:var(--heading);font-weight:800;font-size:1.3rem;margin-top:6px}
+.rm-b{color:var(--muted);margin-top:4px}
+.rm-a{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+@keyframes rmIn{from{opacity:0}to{opacity:1}}
+@keyframes rmRing{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+@media (prefers-reduced-motion:reduce){.rm-ic,.rm-banner{animation:none}}
