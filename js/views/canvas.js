@@ -98,10 +98,13 @@ export async function renderCanvas(root, key, title = 'Halaman') {
         `<label class="cv-c" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative"><input type="color" data-newcol style="position:absolute;inset:0;opacity:0"></label>` +
         (SIZES[st.tool] ? `<span style="width:10px"></span>${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${6 + i * 5}px;height:${6 + i * 5}px"></i></button>`).join('')}` : '');
     } else if (st.tool === 'penghapus') sub.innerHTML = `${[0, 1, 2].map(i => `<button class="cv-s ${st.size === i ? 'on' : ''}" data-size="${i}"><i style="width:${8 + i * 6}px;height:${8 + i * 6}px;background:transparent;border:2px solid var(--text)"></i></button>`).join('')}<span class="small muted" style="margin-left:6px">Hapus goresan yang tersentuh</span><button class="btn sm ghost" data-clear style="margin-left:auto">Bersihkan</button>`;
-    else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1">${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
-      ${store.isPremium() ? STICKER_PACK.map(n => `<button class="chip ${st.sticker === 'pk:' + n ? 'on' : ''}" data-st="pk:${n}"><img src="stickers/${n}.svg" style="height:20px"></button>`).join('') : `<button class="chip" data-lockpack>✨ Paket stiker eksklusif</button>`}
-      ${custom.map((u, i) => `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
-      <label class="chip">📷 Tambah foto/gambar<input type="file" accept="image/*" hidden data-upst></label></div>`;
+    else if (st.tool === 'stiker') sub.innerHTML = `<div class="chips" style="flex:1"><label class="chip">📷 Tambah foto/gambar<input type="file" accept="image/*" hidden data-upst></label>
+      ${custom.map((u, i) => st.manage ? `<button class="chip" data-delimg="${i}" aria-label="Hapus foto ini" style="position:relative;border-color:#E05A6D"><img src="${u}" style="height:20px;opacity:.6"><b style="color:#E05A6D;margin-left:4px">✕</b></button>`
+        : `<button class="chip ${st.sticker === 'img:' + i ? 'on' : ''}" data-st="img:${i}"><img src="${u}" style="height:20px"></button>`).join('')}
+      ${custom.length ? `<button class="chip" data-manage>${st.manage ? '✓ Selesai' : '🗑 Hapus foto'}</button>` : ''}
+      
+      ${STICKERS.map(e => `<button class="chip ${st.sticker === e ? 'on' : ''}" data-st="${e}">${e}</button>`).join('')}
+      ${store.isPremium() ? STICKER_PACK.map(n => `<button class="chip ${st.sticker === 'pk:' + n ? 'on' : ''}" data-st="pk:${n}"><img src="stickers/${n}.svg" style="height:20px"></button>`).join('') : `<button class="chip" data-lockpack>✨ Paket stiker eksklusif</button>`}</div>`;
     else if (st.tool === 'pilih') sub.innerHTML = `<span class="small muted">Ketuk stiker/teks untuk memilih → geser, ＋/－ ukuran, ⧉ duplikat, ✏️ ubah teks, 🗑 hapus. Ketuk 2× teks untuk langsung mengubah.</span>`;
     else if (st.tool === 'laser') sub.innerHTML = `<span class="small muted">Tunjuk sesuatu, jejaknya hilang sendiri. Cocok saat presentasi.</span>`;
     else sub.innerHTML = '';
@@ -115,9 +118,13 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     root.querySelector('[data-newcol]')?.addEventListener('change', async e => { const c = e.target.value; st.color = c; if (!ps.colors.includes(c)) { ps.colors = [...ps.colors.slice(-9), c]; savePset({ colors: ps.colors }); } drawTools(); });
     root.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { st.size = +b.dataset.size; drawTools(); });
     root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.sticker = b.dataset.st; drawTools(); toast('Ketuk halaman untuk menempel stiker'); });
+    root.querySelector('[data-manage]')?.addEventListener('click', () => { st.manage = !st.manage; drawTools(); if (st.manage) toast('Ketuk foto yang ingin dihapus dari daftar'); });
+    root.querySelectorAll('[data-delimg]').forEach(b => b.onclick = async () => { const i = +b.dataset.delimg; custom.splice(i, 1); await kv.set('stickers', custom);
+      if (st.sticker.startsWith('img:')) st.sticker = '⭐'; if (!custom.length) st.manage = false; drawTools();
+      toast('Foto dihapus dari daftar. Foto yang sudah ditempel di halaman tetap ada (hapus lewat alat ✋).'); });
     root.querySelector('[data-lockpack]')?.addEventListener('click', () => { toast('25 stiker eksklusif terbuka setelah lisensi aktif ✨'); location.hash = '#/lisensi'; });
     root.querySelectorAll('[data-upst]').forEach(inp => inp.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 900, 0.82);
-      custom.push(u); await kv.set('stickers', custom.slice(-24)); st.tool = 'stiker'; st.sticker = 'img:' + (custom.length - 1); drawTools(); toast('Ketuk halaman untuk menempel foto 📷'); }));
+      custom.push(u); if (custom.length > 24) custom.splice(0, custom.length - 24); await kv.set('stickers', custom); st.manage = false; st.tool = 'stiker'; st.sticker = 'img:' + (custom.length - 1); drawTools(); toast('Ketuk halaman untuk menempel foto 📷'); }));
     root.querySelector('[data-clear]')?.addEventListener('click', () => { if (!page.ink.length) return; pushHist(); page.ink = []; redraw(); persist(); toast('Goresan dibersihkan (bisa diurungkan ↶)'); });
     root.querySelector('[data-cfg]').onclick = toolSettings;
   };
