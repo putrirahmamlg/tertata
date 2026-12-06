@@ -1,13 +1,28 @@
 import { store } from './store.js';
 import { todayISO } from './ui.js';
 
-export const thisMonth = () => todayISO().slice(0, 7);
+/* ---------- Periode keuangan ----------
+   Bawaan: tanggal 1 s.d. akhir bulan. Bila pengguna memilih tanggal mulai (mis. tanggal gajian 25),
+   periode '2026-11' = 25 Nov – 24 Des. Kunci periode = bulan tempat periode DIMULAI. */
+const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+export const periodStartDay = () => Math.max(1, Math.min(28, +(store.profile?.planner?.period_start) || 1));
+const pad = n => String(n).padStart(2, '0');
+const addMonth = (ym, d) => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 1 + d, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; };
+export function periodRange(month) { const S = periodStartDay(); return [`${month}-${pad(S)}`, `${addMonth(month, 1)}-${pad(S)}`]; } // [mulai, sebelum]
+export const periodOf = iso => { const S = periodStartDay(); return +iso.slice(8, 10) >= S ? iso.slice(0, 7) : addMonth(iso.slice(0, 7), -1); };
+export const thisMonth = () => periodOf(todayISO());
+export function periodLabel(month) {
+  const S = periodStartDay(); const [y, m] = month.split('-').map(Number);
+  if (S === 1) return `${['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][m - 1]} ${y}`;
+  const n = new Date(y, m, 1); return `${S} ${BLN[m - 1]} – ${S - 1} ${BLN[n.getMonth()]} ${n.getFullYear()}`;
+}
 export const catById = id => store.data.categories.find(c => c.id === id) || { name: 'Lainnya', icon: '📦', color: '#ADB5BD' };
 export const walletById = id => store.data.wallets.find(w => w.id === id);
 export const myCategories = type => store.data.categories.filter(c => (!c.owner_id || !store.user || c.owner_id === store.user.id) && (!type || c.type === type)).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
 
 export function txOf({ month, wallet } = {}) {
-  return store.data.transactions.filter(t => (!month || (t.date || '').startsWith(month)) && (!wallet || wallet === 'all' || t.wallet_id === wallet))
+  const [a, b] = month ? periodRange(month) : [];
+  return store.data.transactions.filter(t => (!month || ((t.date || '') >= a && (t.date || '') < b)) && (!wallet || wallet === 'all' || t.wallet_id === wallet))
     .sort((a, b) => (b.date + b.created_at).localeCompare(a.date + a.created_at));
 }
 // Transfer antar dompet disimpan sebagai 2 baris: transfer_out (dompet asal) & transfer_in (dompet tujuan).
@@ -34,9 +49,9 @@ export function budgets(month = thisMonth()) {
     .sort((a, b) => b.pct - a.pct);
 }
 export function dailySeries(month = thisMonth(), wallet) {
-  const [y, m] = month.split('-').map(Number); const days = new Date(y, m, 0).getDate();
+  const [a, b] = periodRange(month); const start = new Date(a + 'T00:00'); const days = Math.round((new Date(b + 'T00:00') - start) / 864e5);
   const arr = Array.from({ length: days }, () => 0);
-  txOf({ month, wallet }).filter(t => t.type === 'expense').forEach(t => { const d = +t.date.slice(8, 10); arr[d - 1] += +t.amount; });
+  txOf({ month, wallet }).filter(t => t.type === 'expense').forEach(t => { const i = Math.round((new Date(t.date + 'T00:00') - start) / 864e5); if (i >= 0 && i < days) arr[i] += +t.amount; });
   return arr;
 }
 export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };

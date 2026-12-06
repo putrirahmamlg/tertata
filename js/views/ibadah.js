@@ -149,7 +149,7 @@ function renderTilawah(root) {
 }
 
 /* ---------- Puasa ---------- */
-let pMonth = thisMonth();
+let pMonth = todayISO().slice(0, 7); // kalender puasa selalu bulan kalender
 async function renderPuasa(root) {
   topbar('Puasa', { back: true });
   const s = settings(); const [y, m] = pMonth.split('-').map(Number);

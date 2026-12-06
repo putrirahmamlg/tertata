@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
+import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
 import { uid } from '../store.js';
 import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
@@ -37,7 +37,7 @@ export function renderFinance(root) {
   const wallets = store.data.wallets;
   root.innerHTML = `
     <div class="row between" style="margin-bottom:10px">
-      <button class="btn sm ghost" data-m="-1">‹</button><b>${monthLabel(fState.month)}</b><button class="btn sm ghost" data-m="1">›</button></div>
+      <button class="btn sm ghost" data-m="-1">‹</button><button class="btn sm ghost" data-period style="font-weight:700">${periodLabel(fState.month)} ⚙︎</button><button class="btn sm ghost" data-m="1">›</button></div>
     ${wallets.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${fState.wallet === 'all' ? 'on' : ''}" data-w="all">Semua</button>
       ${wallets.map(w => `<button class="chip ${fState.wallet === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div>` : ''}
     <div class="hero"><div class="sub">Sisa bulan ini</div><div class="big">${rp(s.net)}</div>
@@ -56,7 +56,7 @@ export function renderFinance(root) {
   if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.category_id === fState.cat) : s.list;
     tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}<div class="card">${groupedList(list)}</div>`; }
   else {
-    const today = todayISO(); const hi = today.startsWith(fState.month) ? +today.slice(8) - 1 : -1;
+    const today = todayISO(); const [pa, pb] = periodRange(fState.month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
     const ser = dailySeries(fState.month, fState.wallet); const days = ser.filter(Boolean).length;
     tabc.innerHTML = `<div class="card chart"><h3>Pengeluaran harian</h3><p class="small muted">Rata-rata ${rp(s.exp / Math.max(1, hi >= 0 ? hi + 1 : ser.length))}/hari · ${days} hari belanja</p>${barChart(ser, { highlight: hi })}</div>
       <div class="card"><h3 style="margin-bottom:4px">Ke mana uangmu pergi?</h3><p class="small muted" style="margin:0 0 10px">Ketuk kategori untuk melihat transaksinya</p>${cats.length ? donut(cats, s.exp) : '<p class="muted">Belum ada pengeluaran.</p>'}</div>
@@ -67,6 +67,7 @@ export function renderFinance(root) {
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fState.tab = b.dataset.tab; renderFinance(root); });
   root.querySelector('[data-add]').onclick = () => openTxForm();
   root.querySelector('[data-transfer]').onclick = () => openTransferForm();
+  root.querySelector('[data-period]').onclick = () => editPeriod(() => { fState.month = thisMonth(); renderFinance(root); });
   root.querySelectorAll('[data-cat]').forEach(r => r.onclick = () => { fState.cat = r.dataset.cat; fState.tab = 'tx'; renderFinance(root); root.querySelector('#tabc')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   root.querySelector('[data-clearcat]')?.addEventListener('click', () => { fState.cat = null; renderFinance(root); });
 }
@@ -146,7 +147,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
 
 function checkBudget(t) {
   if (t.type !== 'expense') return;
-  const b = budgets(t.date.slice(0, 7)).find(x => x.c.id === t.category_id); if (!b) return;
+  const b = budgets(periodOf(t.date)).find(x => x.c.id === t.category_id); if (!b) return;
   if (b.pct >= 1) setTimeout(() => toast(`⚠️ Budget ${b.c.name} sudah terlewati (${Math.round(b.pct * 100)}%)`), 2500);
   else if (b.pct >= 0.8) setTimeout(() => toast(`🔔 Budget ${b.c.name} tinggal ${rp(b.c.budget - b.spent)}`), 2500);
 }
@@ -192,7 +193,7 @@ export function renderBudget(root) {
   const m = thisMonth(); const spent = Object.fromEntries(byCategory(m).map(x => [x.id, x.v]));
   const cats = myCategories('expense');
   const totB = cats.reduce((s, c) => s + (+c.budget || 0), 0); const totS = cats.reduce((s, c) => s + (+c.budget ? spent[c.id] || 0 : 0), 0);
-  root.innerHTML = `<div class="card tint"><div class="row between"><span class="muted small">${monthLabel(m)}</span><b>${rp(totS)} / ${rp(totB)}</b></div>
+  root.innerHTML = `<div class="card tint"><div class="row between"><span class="muted small">${periodLabel(m)}</span><b>${rp(totS)} / ${rp(totB)}</b></div>
     <div class="progress ${totS / totB >= 1 ? 'over' : totS / totB >= 0.8 ? 'warn' : ''}" style="margin-top:10px"><i style="width:${Math.min(100, (totS / (totB || 1)) * 100)}%"></i></div>
     <p class="small muted" style="margin:8px 0 0">Ketuk kategori untuk mengubah budget. Isi 0 bila tidak ingin dibatasi.</p></div>
     <div class="card"><div class="list">${cats.map(c => { const s = spent[c.id] || 0, p = c.budget ? s / c.budget : 0;
@@ -341,4 +342,20 @@ function editRule(r, done) {
       const { saveRules } = await import('../recurring.js'); await saveRules(recurringRules().filter(x => x.id !== r.id)); done(); });
   };
   sheet('', draw);
+}
+
+/* ---------- Tanggal mulai periode (tanggal gajian) ---------- */
+function editPeriod(done) {
+  let S = periodStartDay();
+  sheet('', (el, close) => {
+    const draw = () => { el.innerHTML = `<div class="grab"></div><h2>Periode keuangan</h2>
+      <p class="small muted" style="margin:4px 0 10px">Kalau gajian bukan tanggal 1, pilih tanggal gajianmu. Semua hitungan Keuangan (sisa, budget, grafik, analisis) mengikuti periode ini.</p>
+      <label class="f">Periode dimulai setiap tanggal</label>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${Array.from({ length: 28 }, (_, i) => i + 1).map(d => `<button class="chip ${d === S ? 'on' : ''}" data-d="${d}" style="justify-content:center">${d}</button>`).join('')}</div>
+      <div class="card tint small" style="margin-top:12px">Contoh: ${S === 1 ? '1 – akhir bulan (kalender biasa)' : `tanggal ${S} sampai ${S - 1} bulan berikutnya, mis. ${S} Nov – ${S - 1} Des`}</div>
+      <button class="btn block" id="ok" style="margin-top:14px">Simpan</button>`;
+      el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S = +b.dataset.d; draw(); });
+      el.querySelector('#ok').onclick = async () => { const { savePset } = await import('../planner.js'); close(); await savePset({ period_start: S }); toast(S === 1 ? 'Periode kembali ke tanggal 1' : `Periode keuangan mulai tanggal ${S} 🗓`); done(); }; };
+    draw();
+  });
 }
