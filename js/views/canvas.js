@@ -91,7 +91,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
   const drawTools = () => {
     const tools = ps.tools.filter(t => t.on);
     root.querySelector('#tools').innerHTML = tools.map(t => `<button class="cv-t ${st.tool === t.k ? 'on' : ''}" data-tool="${t.k}" title="${TOOLS[t.k][1]}">${TOOLS[t.k][0]}</button>`).join('') +
-      `<button class="cv-t" data-cfg title="Atur alat">⚙️</button>`;
+      `<label class="cv-t" title="Tambah foto/gambar" aria-label="Tambah foto/gambar">📷<input type="file" accept="image/*" hidden data-upst></label><button class="cv-t" data-cfg title="Atur alat">⚙️</button>`;
     const sub = root.querySelector('#sub');
     if (SIZES[st.tool] && st.tool !== 'penghapus' || st.tool === 'teks') {
       sub.innerHTML = ps.colors.map(c => `<button class="cv-c ${c === st.color ? 'on' : ''}" style="background:${c}" data-col="${c}"></button>`).join('') +
@@ -116,8 +116,8 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     root.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { st.size = +b.dataset.size; drawTools(); });
     root.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.sticker = b.dataset.st; drawTools(); toast('Ketuk halaman untuk menempel stiker'); });
     root.querySelector('[data-lockpack]')?.addEventListener('click', () => { toast('25 stiker eksklusif terbuka setelah lisensi aktif ✨'); location.hash = '#/lisensi'; });
-    root.querySelector('[data-upst]')?.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 900, 0.82);
-      custom.push(u); await kv.set('stickers', custom.slice(-24)); st.sticker = 'img:' + (custom.length - 1); drawTools(); });
+    root.querySelectorAll('[data-upst]').forEach(inp => inp.addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = await compressImage(f, 900, 0.82);
+      custom.push(u); await kv.set('stickers', custom.slice(-24)); st.tool = 'stiker'; st.sticker = 'img:' + (custom.length - 1); drawTools(); toast('Ketuk halaman untuk menempel foto 📷'); }));
     root.querySelector('[data-clear]')?.addEventListener('click', () => { if (!page.ink.length) return; pushHist(); page.ink = []; redraw(); persist(); toast('Goresan dibersihkan (bisa diurungkan ↶)'); });
     root.querySelector('[data-cfg]').onclick = toolSettings;
   };

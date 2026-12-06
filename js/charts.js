@@ -19,12 +19,12 @@ export function barChart(values, { height = 150, highlight = -1 } = {}) {
 export function donut(items, total) {
   const R = 54, C = 2 * Math.PI * R; let off = 0;
   const top = items.slice(0, 5); const rest = items.slice(5).reduce((s, x) => s + x.v, 0);
-  const segs = [...top.map(x => ({ c: x.cat.color, v: x.v, l: x.cat.icon + ' ' + x.cat.name })), ...(rest ? [{ c: '#BFBFBF', v: rest, l: '📦 Lainnya' }] : [])];
+  const segs = [...top.map(x => ({ c: x.cat.color, v: x.v, l: x.cat.icon + ' ' + x.cat.name, id: x.id })), ...(rest ? [{ c: '#BFBFBF', v: rest, l: '📦 Lainnya' }] : [])];
   const arcs = segs.map(s => { const len = (s.v / total) * C; const a = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${s.c}" stroke-width="20" stroke-dasharray="${Math.max(len - 2, 0.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off += len; return a; }).join('');
   return `<div class="row" style="gap:16px;align-items:center">
     <svg viewBox="0 0 140 140" style="width:130px;flex:0 0 130px" role="img" aria-label="Komposisi pengeluaran">
       <circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--surface2)" stroke-width="20"/>${arcs}
       <text x="70" y="66" text-anchor="middle" font-size="10" fill="var(--muted)">Total</text>
       <text x="70" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text)">${rpShort(total)}</text></svg>
-    <div class="legend grow">${segs.map(s => `<div class="row"><i class="dot" style="background:${s.c}"></i><span class="grow">${esc(s.l)}</span><b>${Math.round((s.v / total) * 100)}%</b></div>`).join('')}</div></div>`;
+    <div class="legend grow">${segs.map(s => `<div class="row" ${s.id ? `data-cat="${s.id}" style="cursor:pointer"` : ''}><i class="dot" style="background:${s.c}"></i><span class="grow">${esc(s.l)}</span><b>${Math.round((s.v / total) * 100)}%</b></div>`).join('')}</div></div>`;
 }

@@ -3,7 +3,8 @@ import { applyTheme } from './themes.js';
 import { toast, rp, esc } from './ui.js';
 import { renderOnboarding } from './views/onboarding.js';
 import { renderHome } from './views/home.js';
-import { renderFinance, renderBudget, renderGoals, renderTxDetail, renderWallets } from './views/finance.js';
+import { renderFinance, renderBudget, renderGoals, renderTxDetail, renderWallets, renderRecurring } from './views/finance.js';
+import { startRecurring } from './recurring.js';
 import { renderScan } from './views/scan.js';
 import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings.js';
 import { renderAccount, renderCouple, renderLicense, renderBonus } from './views/account.js';
@@ -17,7 +18,7 @@ const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
-  ibadah: renderIbadah, pengingat: renderReminders,
+  ibadah: renderIbadah, pengingat: renderReminders, rutin: renderRecurring,
   planner: renderPlanner,
 };
 
@@ -30,7 +31,7 @@ async function route(keepScroll = false) {
   const needOnb = !store.profile?.onboarded;
   if (needOnb && name !== 'akun') { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = ''; return renderOnboarding(view()); }
   document.body.classList.toggle('no-nav', false);
-  document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'budget' || name === 'target' || name === 'dompet') && a.dataset.nav === 'keuangan'));
+  document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'budget' || name === 'target' || name === 'dompet' || name === 'rutin') && a.dataset.nav === 'keuangan'));
   const fn = routes[name] || renderHome;
   view().innerHTML = '';
   if (!keepScroll) window.scrollTo(0, 0);
@@ -43,7 +44,7 @@ let rerenderT;
 store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(true); }, 60); });
 
 window.addEventListener('partner-tx', e => {
-  const t = e.detail; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);
+  const t = e.detail; if (t.type?.startsWith('transfer')) return; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);
 });
 window.addEventListener('hashchange', () => route());
 
@@ -52,5 +53,6 @@ window.addEventListener('hashchange', () => route());
   applyTheme(store.profile?.theme);
   route();
   startReminders().catch(e => console.warn('pengingat', e));
+  startRecurring();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

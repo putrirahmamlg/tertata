@@ -1,18 +1,25 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf, walletsTotal } from '../calc.js';
+import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
+import { uid } from '../store.js';
+import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
 
-const fState = { month: thisMonth(), wallet: 'all', tab: 'tx' };
+const fState = { month: thisMonth(), wallet: 'all', tab: 'tx', cat: null };
 
 export function txRow(t) {
+  if (isTransfer(t)) { const w = walletById(t.wallet_id), peer = walletById(t.items?.transfer?.peer); const out = t.type === 'transfer_out';
+    return `<div class="item" onclick="location.hash='#/transaksi/${t.id}'"><div class="ico" style="background:var(--surface2)">⇄</div>
+      <div class="grow"><div style="font-weight:600">${out ? 'Transfer ke' : 'Transfer dari'} ${esc(peer ? peer.icon + ' ' + peer.name : 'dompet lain')}</div>
+      <div class="small muted">${w ? esc(w.icon + ' ' + w.name) : ''}${t.note ? ' · ' + esc(t.note) : ''}</div></div>
+      <div class="amt muted">${out ? '−' : '+'}${rpShort(t.amount)}</div></div>`; }
   const c = catById(t.category_id); const w = walletById(t.wallet_id);
   const who = store.mode === 'cloud' && t.owner_id !== store.user?.id ? ` · oleh ${esc(store.partner?.name || 'pasangan')}` : '';
   return `<div class="item" onclick="location.hash='#/transaksi/${t.id}'">
     <div class="ico" style="background:${c.color}22">${c.icon}</div>
     <div class="grow"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.merchant || t.note || c.name)}</div>
-      <div class="small muted">${esc(c.name)}${w?.type === 'shared' ? ' · 💑 Bersama' : ''}${who}${t.receipt_path ? ' · 🧾' : ''}</div></div>
+      <div class="small muted">${esc(c.name)}${w?.type === 'shared' ? ' · 💑 Bersama' : ''}${who}${t.receipt_path ? ' · 🧾' : ''}${t.items?.recurring ? ' · 🔁' : ''}</div></div>
     <div class="amt ${t.type === 'income' ? 'in' : 'out'}">${t.type === 'income' ? '+' : '−'}${rpShort(t.amount)}</div></div>`;
 }
 
@@ -40,22 +47,60 @@ export function renderFinance(root) {
       <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
     <div class="grid2" style="margin-top:12px">
       <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(fState.month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
-      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a></div>
+      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
+      <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
+      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
-  if (fState.tab === 'tx') tabc.innerHTML = `<div class="card">${groupedList(s.list)}</div>`;
+  if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.category_id === fState.cat) : s.list;
+    tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}<div class="card">${groupedList(list)}</div>`; }
   else {
     const today = todayISO(); const hi = today.startsWith(fState.month) ? +today.slice(8) - 1 : -1;
     const ser = dailySeries(fState.month, fState.wallet); const days = ser.filter(Boolean).length;
     tabc.innerHTML = `<div class="card chart"><h3>Pengeluaran harian</h3><p class="small muted">Rata-rata ${rp(s.exp / Math.max(1, hi >= 0 ? hi + 1 : ser.length))}/hari · ${days} hari belanja</p>${barChart(ser, { highlight: hi })}</div>
-      <div class="card"><h3 style="margin-bottom:12px">Ke mana uangmu pergi?</h3>${cats.length ? donut(cats, s.exp) : '<p class="muted">Belum ada pengeluaran.</p>'}</div>
-      ${cats.length ? `<div class="card"><h3>Kategori terbesar</h3><div class="list">${cats.map(x => `<div class="item" style="cursor:default"><div class="ico" style="background:${x.cat.color}22">${x.cat.icon}</div><div class="grow"><b>${esc(x.cat.name)}</b><div class="progress" style="margin-top:6px"><i style="width:${(x.v / cats[0].v) * 100}%;background:${x.cat.color}"></i></div></div><div class="amt">${rpShort(x.v)}</div></div>`).join('')}</div></div>` : ''}`;
+      <div class="card"><h3 style="margin-bottom:4px">Ke mana uangmu pergi?</h3><p class="small muted" style="margin:0 0 10px">Ketuk kategori untuk melihat transaksinya</p>${cats.length ? donut(cats, s.exp) : '<p class="muted">Belum ada pengeluaran.</p>'}</div>
+      ${cats.length ? `<div class="card"><h3>Kategori terbesar</h3><div class="list">${cats.map(x => `<div class="item" data-cat="${x.id}"><div class="ico" style="background:${x.cat.color}22">${x.cat.icon}</div><div class="grow"><b>${esc(x.cat.name)}</b><div class="progress" style="margin-top:6px"><i style="width:${(x.v / cats[0].v) * 100}%;background:${x.cat.color}"></i></div></div><div class="amt">${rpShort(x.v)}</div></div>`).join('')}</div></div>` : ''}`;
   }
   root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { fState.month = shiftMonth(fState.month, +b.dataset.m); renderFinance(root); });
   root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { fState.wallet = b.dataset.w; renderFinance(root); });
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fState.tab = b.dataset.tab; renderFinance(root); });
   root.querySelector('[data-add]').onclick = () => openTxForm();
+  root.querySelector('[data-transfer]').onclick = () => openTransferForm();
+  root.querySelectorAll('[data-cat]').forEach(r => r.onclick = () => { fState.cat = r.dataset.cat; fState.tab = 'tx'; renderFinance(root); root.querySelector('#tabc')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  root.querySelector('[data-clearcat]')?.addEventListener('click', () => { fState.cat = null; renderFinance(root); });
+}
+
+/* ---------- Transfer antar dompet ---------- */
+export function openTransferForm(pre = {}) {
+  const ws = store.data.wallets;
+  if (ws.length < 2) return sheet(`<h2>Transfer antar dompet</h2><p class="muted">Buat minimal 2 dompet dulu (mis. Tunai & BCA), lalu pindahkan uang di antaranya tanpa tercatat sebagai pemasukan atau pengeluaran.</p><a class="btn block" href="#/dompet" style="margin-top:12px">＋ Tambah dompet</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
+  const richest = [...ws].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
+  const t = { amount: 0, from: fState.wallet !== 'all' ? fState.wallet : richest.id, to: null, date: todayISO(), note: '', ...pre };
+  if (!t.to || t.to === t.from) t.to = ws.find(w => w.id !== t.from).id;
+  const opts = sel => ws.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('');
+  sheet(`<h2>⇄ Transfer antar dompet</h2><p class="small muted" style="margin:4px 0 0">Tidak dihitung sebagai pemasukan/pengeluaran. Saldo dompet asal berkurang, dompet tujuan bertambah.</p>
+    <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" placeholder="0"/>
+    <label class="f">Dari dompet</label><select class="input" id="fr">${opts(t.from)}</select>
+    <div class="center" style="margin:6px 0 -6px"><button class="btn sm ghost" id="sw" aria-label="Tukar arah">⇅</button></div>
+    <label class="f">Ke dompet</label><select class="input" id="to">${opts(t.to)}</select>
+    <div class="grid2"><div><label class="f">Tanggal</label><input class="input" type="date" id="dt" value="${t.date}"/></div><div><label class="f">Catatan</label><input class="input" id="nt" placeholder="mis. Tarik tunai ATM"/></div></div>
+    <button class="btn block" id="save" style="margin-top:18px">Simpan transfer</button>`, (el, close) => {
+    const amt = el.querySelector('#amt'); moneyInput(amt);
+    el.querySelector('#sw').onclick = () => { const a = el.querySelector('#fr').value; el.querySelector('#fr').value = el.querySelector('#to').value; el.querySelector('#to').value = a; };
+    el.querySelector('#save').onclick = async () => {
+      const amount = parseRp(amt.value), from = el.querySelector('#fr').value, to = el.querySelector('#to').value;
+      if (!amount) { amt.focus(); return toast('Isi jumlahnya dulu ya'); }
+      if (from === to) return toast('Pilih dompet asal dan tujuan yang berbeda');
+      const btn = el.querySelector('#save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
+      const id = uid(), date = el.querySelector('#dt').value || todayISO(), note = el.querySelector('#nt').value.trim();
+      try {
+        await store.save('transactions', { type: 'transfer_out', amount, wallet_id: from, category_id: null, merchant: 'Transfer', note, date, items: { transfer: { id, peer: to } } });
+        await store.save('transactions', { type: 'transfer_in', amount, wallet_id: to, category_id: null, merchant: 'Transfer', note, date, items: { transfer: { id, peer: from } } });
+        close(); toast(`Transfer ${rp(amount)} tercatat ⇄`);
+      } catch (e) { toast('Gagal: ' + (e.message || e)); btn.disabled = false; btn.textContent = 'Simpan transfer'; }
+    };
+  });
 }
 
 /* ---------- Form transaksi (manual & hasil scan) ---------- */
@@ -111,6 +156,19 @@ export async function renderTxDetail(root, id) {
   const t = store.data.transactions.find(x => x.id === id);
   topbar('Detail', { back: true });
   if (!t) return (root.innerHTML = `<div class="empty"><div class="e">🔍</div>Transaksi tidak ditemukan.</div>`);
+  if (isTransfer(t)) {
+    const pair = store.data.transactions.filter(x => x.items?.transfer?.id && x.items.transfer.id === t.items?.transfer?.id);
+    const out = pair.find(x => x.type === 'transfer_out') || t, inn = pair.find(x => x.type === 'transfer_in');
+    const wf = walletById(out.wallet_id), wt = walletById(inn?.wallet_id || out.items?.transfer?.peer);
+    root.innerHTML = `<div class="card center"><div class="ico" style="margin:0 auto;width:60px;height:60px;font-size:1.8rem;background:var(--surface2)">⇄</div>
+      <h2 style="margin-top:10px">Transfer antar dompet</h2><div style="font-size:1.8rem;font-weight:800;margin-top:4px">${rp(t.amount)}</div>
+      <p class="muted small">${fmtDate(t.date)} · ${wf ? esc(wf.icon + ' ' + wf.name) : '?'} → ${wt ? esc(wt.icon + ' ' + wt.name) : '?'}</p>${t.note ? `<p>${esc(t.note)}</p>` : ''}
+      <p class="small muted">Tidak dihitung sebagai pemasukan atau pengeluaran.</p></div>
+      <button class="btn danger block" data-del style="margin-top:14px">🗑 Hapus transfer</button>`;
+    root.querySelector('[data-del]').onclick = async () => { if (!(await confirmSheet('Hapus transfer ini? Saldo kedua dompet kembali seperti semula.'))) return;
+      for (const x of (pair.length ? pair : [t])) await store.remove('transactions', x.id); history.back(); toast('Transfer dihapus'); };
+    return;
+  }
   const c = catById(t.category_id); const w = walletById(t.wallet_id);
   const mine = store.mode !== 'cloud' || t.owner_id === store.user.id;
   root.innerHTML = `<div class="card center"><div class="ico" style="margin:0 auto;width:60px;height:60px;font-size:1.8rem;background:${c.color}22">${c.icon}</div>
@@ -211,13 +269,15 @@ function editGoal(g) {
 export function renderWallets(root) {
   topbar('Dompet', { back: true });
   const all = txOf({});
-  const bal = id => all.filter(t => t.wallet_id === id).reduce((s, t) => s + (t.type === 'income' ? +t.amount : -t.amount), 0);
+  const bal = id => all.filter(t => t.wallet_id === id).reduce((s, t) => s + sign(t) * t.amount, 0);
   root.innerHTML = `<div class="card"><div class="list">${store.data.wallets.map(w => `<div class="item" data-w="${w.id}"><div class="ico">${w.icon}</div>
       <div class="grow"><b>${esc(w.name)}</b><div class="small muted">${w.type === 'shared' ? '💑 Bersama pasangan' : '🔒 Pribadi'}</div></div><b>${rp(bal(w.id))}</b></div>`).join('')}</div></div>
+    ${store.data.wallets.length > 1 ? `<button class="btn block" style="margin-top:12px" data-transfer>⇄ Transfer antar dompet</button>` : ''}
     <button class="btn line block" style="margin-top:12px" data-new>＋ Tambah dompet pribadi</button>
     ${!store.household ? `<div class="card tint" style="margin-top:14px"><b>💑 Mau berbagi dompet dengan pasangan?</b><p class="small muted">Hubungkan akun dengan suami/istri agar pengeluaran bersama tercatat real-time di dua HP.</p><a class="btn sm" href="#/pasangan">Hubungkan pasangan</a></div>` : ''}`;
   root.querySelectorAll('[data-w]').forEach(r => r.onclick = () => editWallet(store.data.wallets.find(w => w.id === r.dataset.w)));
   root.querySelector('[data-new]').onclick = () => editWallet({ icon: '💳', type: 'personal' });
+  root.querySelector('[data-transfer]')?.addEventListener('click', () => openTransferForm());
 }
 function editWallet(w) {
   const IC = ['👛', '💳', '🏦', '📱', '💵', '🪙', '🏪'];
@@ -232,4 +292,53 @@ function editWallet(w) {
       if (store.data.transactions.some(t => t.wallet_id === w.id)) return toast('Dompet masih punya transaksi');
       if (await confirmSheet('Hapus dompet ini?')) await store.remove('wallets', w.id); });
   });
+}
+
+/* ---------- Transaksi rutin ---------- */
+export function renderRecurring(root) {
+  topbar('Transaksi rutin', { back: true });
+  const list = recurringRules();
+  root.innerHTML = `<div class="card tint small">🔁 Pengeluaran atau pemasukan yang selalu sama (sedekah subuh, uang jajan anak, cicilan, gaji) cukup diatur sekali. Tertata mencatatnya otomatis sesuai jadwal setiap kali aplikasi dibuka.</div>
+    <div class="card"><div class="list">${list.map(r => { const c = catById(r.category_id); const w = walletById(r.wallet_id);
+      return `<div class="item" data-r="${r.id}" style="${r.active === false ? 'opacity:.5' : ''}"><div class="ico" style="background:${c.color}22">${c.icon}</div>
+        <div class="grow"><b>${esc(r.name)}</b><div class="small muted">${describeRule(r)} · ${w ? esc(w.icon + ' ' + w.name) : 'dompet dihapus'}${r.active === false ? ' · dijeda' : ''}</div></div>
+        <div class="amt ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '−'}${rpShort(r.amount)}</div></div>`; }).join('') || '<p class="small muted" style="margin:6px 2px">Belum ada transaksi rutin.</p>'}</div></div>
+    <button class="btn block" data-new style="margin-top:12px">＋ Tambah transaksi rutin</button>`;
+  root.querySelectorAll('[data-r]').forEach(x => x.onclick = () => editRule({ ...list.find(r => r.id === x.dataset.r) }, () => renderRecurring(root)));
+  root.querySelector('[data-new]').onclick = () => editRule(null, () => renderRecurring(root));
+}
+function editRule(r, done) {
+  const isNew = !r;
+  const mainW = [...store.data.wallets].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
+  r = r || { id: uid(), type: 'expense', amount: 0, name: '', category_id: null, wallet_id: mainW?.id, freq: 'daily', dow: 5, dom: 1, start: todayISO(), active: true };
+  const draw = (el, close) => {
+    const cats = myCategories(r.type); if (!cats.find(c => c.id === r.category_id)) r.category_id = (cats.find(c => /sedekah/i.test(c.name)) && r.type === 'expense' && isNew ? cats.find(c => /sedekah/i.test(c.name)) : cats[0])?.id;
+    el.innerHTML = `<div class="grab"></div><h2>${isNew ? 'Transaksi rutin baru' : 'Ubah transaksi rutin'}</h2>
+      <div class="seg" style="margin-top:12px"><button data-ty="expense" class="${r.type === 'expense' ? 'on' : ''}">Pengeluaran</button><button data-ty="income" class="${r.type === 'income' ? 'on' : ''}">Pemasukan</button></div>
+      <label class="f">Nama</label><input class="input" id="nm" value="${esc(r.name)}" placeholder="${r.type === 'income' ? 'mis. Gaji bulanan' : 'mis. Sedekah subuh'}" maxlength="40"/>
+      <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${r.amount || ''}" placeholder="0"/>
+      <label class="f">Kategori</label><div class="chips" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === r.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
+      <label class="f">Dompet</label><select class="input" id="wl">${store.data.wallets.map(w => `<option value="${w.id}" ${w.id === r.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select>
+      <label class="f">Jadwal</label><div class="chips">${Object.entries(RFREQ).map(([k, l]) => `<button class="chip ${r.freq === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+      ${r.freq === 'weekly' ? `<div class="chips" style="margin-top:8px;flex-wrap:wrap">${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((h, i) => `<button class="chip ${r.dow === i ? 'on' : ''}" data-dow="${i}">${h}</button>`).join('')}</div>` : ''}
+      ${r.freq === 'monthly' ? `<div class="row" style="margin-top:8px;gap:8px"><span class="small muted">Tanggal</span><input class="input" id="dom" inputmode="numeric" value="${r.dom || 1}" style="width:80px"/><span class="small muted">tiap bulan</span></div>` : ''}
+      <label class="f">Mulai dicatat tanggal</label><input class="input" type="date" id="st" value="${r.start}"/>
+      ${!isNew ? `<label class="row" style="margin-top:14px"><span class="grow"><b>Aktif</b><div class="small muted">Matikan untuk menjeda sementara</div></span><span class="toggle"><input type="checkbox" id="ac" ${r.active !== false ? 'checked' : ''}/><span></span></span></label>` : ''}
+      <button class="btn block" id="save" style="margin-top:16px">Simpan</button>${!isNew ? `<button class="btn line block" id="del" style="margin-top:8px">Hapus aturan</button>` : ''}`;
+    const amt = el.querySelector('#amt'); moneyInput(amt);
+    const sync = () => { r.name = el.querySelector('#nm').value.trim(); r.amount = parseRp(amt.value); r.wallet_id = el.querySelector('#wl').value; r.start = el.querySelector('#st').value || todayISO();
+      const dm = el.querySelector('#dom'); if (dm) r.dom = Math.max(1, Math.min(31, parseInt(dm.value) || 1)); const ac = el.querySelector('#ac'); if (ac) r.active = ac.checked; };
+    el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { sync(); r.type = b.dataset.ty; r.category_id = null; draw(el, close); });
+    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); r.category_id = b.dataset.c; draw(el, close); });
+    el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { sync(); r.freq = b.dataset.f; draw(el, close); });
+    el.querySelectorAll('[data-dow]').forEach(b => b.onclick = () => { sync(); r.dow = +b.dataset.dow; draw(el, close); });
+    el.querySelector('#save').onclick = async () => { sync();
+      if (!r.name) return el.querySelector('#nm').focus(); if (!r.amount) { amt.focus(); return toast('Isi jumlahnya dulu ya'); }
+      const list = recurringRules().filter(x => x.id !== r.id); list.push(r); close();
+      const { saveRules, runRecurring } = await import('../recurring.js'); await saveRules(list);
+      const n = await runRecurring(); toast(n ? `Tersimpan, ${n} transaksi tercatat otomatis 🔁` : 'Transaksi rutin tersimpan 🔁'); done(); };
+    el.querySelector('#del')?.addEventListener('click', async () => { close(); if (!(await confirmSheet('Hapus aturan ini? Transaksi yang sudah tercatat tidak ikut terhapus.'))) return;
+      const { saveRules } = await import('../recurring.js'); await saveRules(recurringRules().filter(x => x.id !== r.id)); done(); });
+  };
+  sheet('', draw);
 }

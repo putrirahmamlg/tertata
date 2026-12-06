@@ -40,7 +40,7 @@ export function renderSettings(root) {
 function exportCSV() {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Tanggal', 'Jenis', 'Jumlah', 'Kategori', 'Toko/Keterangan', 'Dompet', 'Catatan']].concat(
-    store.data.transactions.map(t => [t.date, t.type === 'income' ? 'Pemasukan' : 'Pengeluaran', t.amount, catById(t.category_id).name, t.merchant, walletById(t.wallet_id)?.name, t.note]));
+    store.data.transactions.map(t => [t.date, ({ income: 'Pemasukan', expense: 'Pengeluaran', transfer_in: 'Transfer masuk', transfer_out: 'Transfer keluar' })[t.type] || t.type, t.amount, catById(t.category_id).name, t.merchant, walletById(t.wallet_id)?.name, t.note]));
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tertata-transaksi-${todayISO()}.csv`; a.click();
   toast('File CSV diunduh');

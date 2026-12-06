@@ -1,8 +1,8 @@
 // Service worker: aplikasi tetap bisa dibuka tanpa internet.
-const CACHE = 'tertata-v12';
+const CACHE = 'tertata-v13';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/config.js', 'js/store.js', 'js/ui.js', 'js/themes.js', 'js/calc.js', 'js/charts.js', 'js/ocr.js',
-  'js/views/home.js', 'js/views/finance.js', 'js/views/scan.js', 'js/views/settings.js', 'js/views/account.js', 'js/views/onboarding.js', 'js/views/soon.js', 'js/views/ibadah.js', 'js/ibadah.js', 'js/planner.js', 'js/views/planner.js', 'js/views/canvas.js', 'js/views/diary.js', 'js/reminders.js', 'js/views/reminders.js'];
+  'js/views/home.js', 'js/views/finance.js', 'js/views/scan.js', 'js/views/settings.js', 'js/views/account.js', 'js/views/onboarding.js', 'js/views/soon.js', 'js/views/ibadah.js', 'js/ibadah.js', 'js/planner.js', 'js/views/planner.js', 'js/views/canvas.js', 'js/views/diary.js', 'js/reminders.js', 'js/views/reminders.js', 'js/recurring.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });
