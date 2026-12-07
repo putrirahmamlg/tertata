@@ -78,7 +78,7 @@ export function renderCouple(root) {
           <button class="btn sm ghost" data-copy>📋 Salin kode</button> <button class="btn sm ghost" data-wa>💬 Kirim via WhatsApp</button>` : ''}</div>
       <div class="card"><b>Apa yang dibagikan?</b><ul class="small muted" style="padding-left:18px;margin:6px 0 0">
         <li>Transaksi di <b>Dompet Bersama</b> & target bersama, muncul real-time di dua HP</li>
-        <li>Dompet pribadi tetap <b>privat</b>, tidak terlihat pasangan</li></ul></div>
+        <li>Dompet pribadi tetap <b>privat</b>, kecuali kamu nyalakan <b>💑 Bagikan ke pasangan</b> di menu Dompet</li></ul></div>
       <button class="btn line block" style="margin-top:14px" data-leave>Putuskan koneksi</button>`;
     root.querySelector('[data-copy]')?.addEventListener('click', () => { navigator.clipboard?.writeText(h.invite_code); toast('Kode disalin'); });
     root.querySelector('[data-wa]')?.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(`Yuk kelola keuangan bareng di ${CONFIG.APP_NAME}! Masukkan kode pasangan: ${h.invite_code}\n${location.origin + location.pathname}`)));

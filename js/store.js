@@ -122,7 +122,7 @@ export const store = {
       row.owner_id = row.owner_id || this.user.id;
       if (table === 'transactions' || table === 'goals') {
         const w = this.data.wallets.find(w => w.id === row.wallet_id);
-        row.household_id = (table === 'goals' ? row.shared : w?.type === 'shared') ? this.profile?.household_id || null : null;
+        row.household_id = (table === 'goals' ? row.shared : (w?.type === 'shared' || !!w?.household_id)) ? this.profile?.household_id || null : null;
       }
       if (table === 'ibadah_logs') row.household_id = this.profile?.household_id || null;
       const { error } = await this.sb.from(table).upsert(row);
@@ -131,6 +131,18 @@ export const store = {
     const arr = this.data[table]; const i = arr.findIndex(r => r.id === row.id);
     i >= 0 ? (arr[i] = row) : arr.unshift(row);
     this.emit(); return row;
+  },
+  // Buka/tutup dompet pribadi ke pasangan: dompet + seluruh transaksinya ikut terlihat/tersembunyi
+  async shareWallet(w, on) {
+    const hid = on ? this.profile?.household_id || null : null;
+    if (on && !hid) throw new Error('Hubungkan pasangan dulu');
+    const { error } = await this.sb.from('wallets').update({ household_id: hid }).eq('id', w.id);
+    if (error) throw error;
+    const r = await this.sb.from('transactions').update({ household_id: hid }).eq('wallet_id', w.id).eq('owner_id', this.user.id);
+    if (r.error) throw r.error;
+    const ww = this.data.wallets.find(x => x.id === w.id); if (ww) ww.household_id = hid;
+    this.data.transactions.forEach(t => { if (t.wallet_id === w.id && t.owner_id === this.user.id) t.household_id = hid; });
+    this.emit();
   },
   async remove(table, id) {
     if (this.mode === 'cloud') { const { error } = await this.sb.from(table).delete().eq('id', id); if (error) throw error; }

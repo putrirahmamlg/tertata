@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
+import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, isPartnerWallet, usableWallets, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
 import { uid } from '../store.js';
 import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
@@ -74,10 +74,10 @@ export function renderFinance(root) {
 
 /* ---------- Transfer antar dompet ---------- */
 export function openTransferForm(pre = {}) {
-  const ws = store.data.wallets;
+  const ws = usableWallets();
   if (ws.length < 2) return sheet(`<h2>Transfer antar dompet</h2><p class="muted">Buat minimal 2 dompet dulu (mis. Tunai & BCA), lalu pindahkan uang di antaranya tanpa tercatat sebagai pemasukan atau pengeluaran.</p><a class="btn block" href="#/dompet" style="margin-top:12px">＋ Tambah dompet</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
   const richest = [...ws].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
-  const t = { amount: 0, from: fState.wallet !== 'all' ? fState.wallet : richest.id, to: null, date: todayISO(), note: '', ...pre };
+  const t = { amount: 0, from: ws.some(w => w.id === fState.wallet) ? fState.wallet : richest.id, to: null, date: todayISO(), note: '', ...pre };
   if (!t.to || t.to === t.from) t.to = ws.find(w => w.id !== t.from).id;
   const opts = sel => ws.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('');
   sheet(`<h2>⇄ Transfer antar dompet</h2><p class="small muted" style="margin:4px 0 0">Tidak dihitung sebagai pemasukan/pengeluaran. Saldo dompet asal berkurang, dompet tujuan bertambah.</p>
@@ -106,7 +106,7 @@ export function openTransferForm(pre = {}) {
 
 /* ---------- Form transaksi (manual & hasil scan) ---------- */
 export function openTxForm(pre = {}, { onSaved } = {}) {
-  const t = { type: 'expense', amount: 0, date: todayISO(), wallet_id: fState.wallet !== 'all' ? fState.wallet : store.data.wallets[0]?.id, ...pre };
+  const t = { type: 'expense', amount: 0, date: todayISO(), wallet_id: usableWallets().some(w => w.id === fState.wallet) ? fState.wallet : usableWallets()[0]?.id, ...pre };
   const draw = (el, close) => {
     const cats = myCategories(t.type);
     if (!cats.find(c => c.id === t.category_id)) t.category_id = cats[0]?.id;
@@ -118,7 +118,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
       <label class="f">Kategori</label><div class="chips wrap" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === t.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
       <label class="f">${t.type === 'income' ? 'Sumber' : 'Toko / keterangan'}</label><input class="input" id="mer" value="${esc(t.merchant || '')}" placeholder="${t.type === 'income' ? 'mis. Gaji Desember' : 'mis. Indomaret'}" />
       <div class="grid2"><div><label class="f">Tanggal</label><input class="input" type="date" id="dt" value="${t.date}" /></div>
-        <div><label class="f">Dompet</label><select class="input" id="wl">${store.data.wallets.map(w => `<option value="${w.id}" ${w.id === t.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select></div></div>
+        <div><label class="f">Dompet</label><select class="input" id="wl">${usableWallets().map(w => `<option value="${w.id}" ${w.id === t.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select></div></div>
       <label class="f">Catatan</label><input class="input" id="nt" value="${esc(t.note || '')}" placeholder="opsional" />
       ${t.items?.length ? `<label class="f">Rincian item (${t.items.length})</label><div class="card" style="padding:10px 12px"><table class="items-table">${t.items.map(i => `<tr><td>${esc(i.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}</td><td>${rp(i.price)}</td></tr>`).join('')}</table></div>` : ''}
       ${t.receipt_data ? `<img class="receipt-thumb" src="${t.receipt_data}" alt="Foto nota" style="max-height:160px;object-fit:cover" />` : ''}
@@ -272,13 +272,18 @@ export function renderWallets(root) {
   const all = txOf({});
   const bal = id => all.filter(t => t.wallet_id === id).reduce((s, t) => s + sign(t) * t.amount, 0);
   root.innerHTML = `<div class="card"><div class="list">${store.data.wallets.map(w => `<div class="item" data-w="${w.id}"><div class="ico">${w.icon}</div>
-      <div class="grow"><b>${esc(w.name)}</b><div class="small muted">${w.type === 'shared' ? '💑 Bersama pasangan' : '🔒 Pribadi'}</div></div><b>${rp(bal(w.id))}</b></div>`).join('')}</div></div>
-    ${store.data.wallets.length > 1 ? `<button class="btn block" style="margin-top:12px" data-transfer>⇄ Transfer antar dompet</button>` : ''}
+      <div class="grow"><b>${esc(w.name)}</b><div class="small muted">${walletTag(w)}</div></div><b>${rp(bal(w.id))}</b></div>`).join('')}</div></div>
+    ${usableWallets().length > 1 ? `<button class="btn block" style="margin-top:12px" data-transfer>⇄ Transfer antar dompet</button>` : ''}
     <button class="btn line block" style="margin-top:12px" data-new>＋ Tambah dompet pribadi</button>
     ${!store.household ? `<div class="card tint" style="margin-top:14px"><b>💑 Mau berbagi dompet dengan pasangan?</b><p class="small muted">Hubungkan akun dengan suami/istri agar pengeluaran bersama tercatat real-time di dua HP.</p><a class="btn sm" href="#/pasangan">Hubungkan pasangan</a></div>` : ''}`;
   root.querySelectorAll('[data-w]').forEach(r => r.onclick = () => editWallet(store.data.wallets.find(w => w.id === r.dataset.w)));
   root.querySelector('[data-new]').onclick = () => editWallet({ icon: '💳', type: 'personal' });
   root.querySelector('[data-transfer]')?.addEventListener('click', () => openTransferForm());
+}
+function walletTag(w) {
+  if (w.type === 'shared') return '💑 Bersama pasangan';
+  if (isPartnerWallet(w)) return `👀 Milik ${esc(store.partner?.name || 'pasangan')} · dibagikan ke kamu`;
+  return w.household_id && store.household ? '👀 Pribadi · terlihat oleh pasangan' : '🔒 Pribadi';
 }
 function editWallet(w) {
   const IC = ['👛', '💳', '🏦', '📱', '💵', '🪙', '🏪'];
@@ -286,9 +291,16 @@ function editWallet(w) {
   sheet(`<h2>${w.id ? 'Ubah dompet' : 'Dompet baru'}</h2>
     <label class="f">Nama</label><input class="input" id="n" value="${esc(w.name || '')}" placeholder="mis. BCA, GoPay, Tunai" ${canEdit ? '' : 'disabled'} />
     <label class="f">Ikon</label><div class="chips">${IC.map(i => `<button class="chip ${i === w.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div>
-    ${canEdit ? `<button class="btn block" id="s" style="margin-top:16px">Simpan</button>${w.id && store.data.wallets.length > 1 ? `<button class="btn line block" id="d" style="margin-top:8px">Hapus dompet</button>` : ''}` : '<p class="small muted">Dompet ini milik pasangan.</p>'}`, (el, close) => {
+    ${canEdit && w.id && w.type !== 'shared' && store.mode === 'cloud' && store.household ? `<label class="row" style="margin-top:16px"><span class="grow">💑 Bagikan ke pasangan<span class="small muted" style="display:block">${esc(store.partner?.name || 'Pasangan')} bisa melihat saldo & semua transaksi dompet ini, tapi tidak bisa mencatat atau mengubahnya.</span></span><span class="toggle"><input type="checkbox" id="sh" ${w.household_id ? 'checked' : ''}/><span></span></span></label>` : ''}
+    ${canEdit ? `<button class="btn block" id="s" style="margin-top:16px">Simpan</button>${w.id && store.data.wallets.length > 1 ? `<button class="btn line block" id="d" style="margin-top:8px">Hapus dompet</button>` : ''}` : `<p class="small muted">${isPartnerWallet(w) ? `Dompet pribadi ${esc(store.partner?.name || 'pasangan')} yang dibagikan ke kamu. Kamu bisa melihat saldo & transaksinya, tapi tidak bisa mencatat atau mengubahnya.` : 'Dompet ini milik pasangan.'}</p>`}`, (el, close) => {
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { w.icon = b.dataset.i; el.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('on', x === b)); });
-    el.querySelector('#s')?.addEventListener('click', async () => { const name = el.querySelector('#n').value.trim(); if (!name) return; await store.save('wallets', { ...w, name }); close(); });
+    el.querySelector('#s')?.addEventListener('click', async () => { const name = el.querySelector('#n').value.trim(); if (!name) return;
+      const sh = el.querySelector('#sh'); const want = sh ? sh.checked : null;
+      try {
+        await store.save('wallets', { ...w, name });
+        if (sh && want !== !!w.household_id) { await store.shareWallet(w, want); toast(want ? `Dompet dibagikan ke ${store.partner?.name || 'pasangan'} 💑` : 'Dompet kembali privat 🔒'); }
+      } catch (e) { return toast('Gagal: ' + (e.message || e)); }
+      close(); });
     el.querySelector('#d')?.addEventListener('click', async () => { close();
       if (store.data.transactions.some(t => t.wallet_id === w.id)) return toast('Dompet masih punya transaksi');
       if (await confirmSheet('Hapus dompet ini?')) await store.remove('wallets', w.id); });
@@ -310,7 +322,7 @@ export function renderRecurring(root) {
 }
 function editRule(r, done) {
   const isNew = !r;
-  const mainW = [...store.data.wallets].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
+  const mainW = [...usableWallets()].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
   r = r || { id: uid(), type: 'expense', amount: 0, name: '', category_id: null, wallet_id: mainW?.id, freq: 'daily', dow: 5, dom: 1, start: todayISO(), active: true };
   const draw = (el, close) => {
     const cats = myCategories(r.type); if (!cats.find(c => c.id === r.category_id)) r.category_id = (cats.find(c => /sedekah/i.test(c.name)) && r.type === 'expense' && isNew ? cats.find(c => /sedekah/i.test(c.name)) : cats[0])?.id;
@@ -319,7 +331,7 @@ function editRule(r, done) {
       <label class="f">Nama</label><input class="input" id="nm" value="${esc(r.name)}" placeholder="${r.type === 'income' ? 'mis. Gaji bulanan' : 'mis. Sedekah subuh'}" maxlength="40"/>
       <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${r.amount || ''}" placeholder="0"/>
       <label class="f">Kategori</label><div class="chips" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === r.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
-      <label class="f">Dompet</label><select class="input" id="wl">${store.data.wallets.map(w => `<option value="${w.id}" ${w.id === r.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select>
+      <label class="f">Dompet</label><select class="input" id="wl">${usableWallets().map(w => `<option value="${w.id}" ${w.id === r.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select>
       <label class="f">Jadwal</label><div class="chips">${Object.entries(RFREQ).map(([k, l]) => `<button class="chip ${r.freq === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       ${r.freq === 'weekly' ? `<div class="chips" style="margin-top:8px;flex-wrap:wrap">${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((h, i) => `<button class="chip ${r.dow === i ? 'on' : ''}" data-dow="${i}">${h}</button>`).join('')}</div>` : ''}
       ${r.freq === 'monthly' ? `<div class="row" style="margin-top:8px;gap:8px"><span class="small muted">Tanggal</span><input class="input" id="dom" inputmode="numeric" value="${r.dom || 1}" style="width:80px"/><span class="small muted">tiap bulan</span></div>` : ''}

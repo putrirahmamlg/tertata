@@ -18,6 +18,10 @@ export function periodLabel(month) {
 }
 export const catById = id => store.data.categories.find(c => c.id === id) || { name: 'Lainnya', icon: '📦', color: '#ADB5BD' };
 export const walletById = id => store.data.wallets.find(w => w.id === id);
+// Dompet milik pasangan yang dia bagikan (hanya bisa dilihat, tidak bisa dipakai mencatat)
+export const isPartnerWallet = w => !!(w && store.mode === 'cloud' && store.user && w.owner_id && w.owner_id !== store.user.id && w.type !== 'shared');
+// Dompet yang boleh dipakai mencatat transaksi: milik sendiri + Dompet Bersama
+export const usableWallets = () => store.data.wallets.filter(w => !isPartnerWallet(w));
 export const myCategories = type => store.data.categories.filter(c => (!c.owner_id || !store.user || c.owner_id === store.user.id) && (!type || c.type === type)).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
 
 export function txOf({ month, wallet } = {}) {
