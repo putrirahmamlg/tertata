@@ -69,10 +69,10 @@ export async function renderCanvas(root, key, title = 'Halaman') {
       <b class="small">Hal. ${pno} / ${n}</b><button class="btn sm ghost" data-pg="${pno + 1}" ${pno < n ? '' : 'disabled'} aria-label="Halaman berikutnya">›</button>
       <button class="btn sm" data-addpg>＋ Halaman</button>${pno > 1 && pno === n ? `<button class="btn sm ghost" data-delpg aria-label="Hapus halaman ini">🗑</button>` : ''}</div>`; })() : ''}`;
   if (isNote) {
-    const go = async k => { clearTimeout(saveT); await savePage(page).catch(() => {}); location.hash = '#/planner/kanvas/' + encodeURIComponent(k); };
+    const go = async k => { clearTimeout(saveT); await savePage(page).catch(() => {}); location.replace('#/planner/kanvas/' + encodeURIComponent(k)); };
     root.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go(notePageKey(base, +b.dataset.pg)));
-    root.querySelector('[data-addpg]').onclick = async () => { clearTimeout(saveT); await savePage(page).catch(() => {}); const k = await addNotePage(base); toast('Halaman baru ditambahkan'); location.hash = '#/planner/kanvas/' + encodeURIComponent(k); };
-    root.querySelector('[data-delpg]')?.addEventListener('click', async () => { if (!(await confirmSheet(`Hapus halaman ${pno} beserta isinya?`))) return; clearTimeout(saveT); await removeNotePage(base, pno); location.hash = '#/planner/kanvas/' + encodeURIComponent(notePageKey(base, pno - 1)); });
+    root.querySelector('[data-addpg]').onclick = async () => { clearTimeout(saveT); await savePage(page).catch(() => {}); const k = await addNotePage(base); toast('Halaman baru ditambahkan'); location.replace('#/planner/kanvas/' + encodeURIComponent(k)); };
+    root.querySelector('[data-delpg]')?.addEventListener('click', async () => { if (!(await confirmSheet(`Hapus halaman ${pno} beserta isinya?`))) return; clearTimeout(saveT); await removeNotePage(base, pno); location.replace('#/planner/kanvas/' + encodeURIComponent(notePageKey(base, pno - 1))); });
   }
   const wrap = root.querySelector('#wrap'), bg = root.querySelector('#bg'), ink = root.querySelector('#ink'), ov = root.querySelector('#ov');
   const bx = bg.getContext('2d'), ix = ink.getContext('2d');
