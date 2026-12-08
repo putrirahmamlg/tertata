@@ -171,7 +171,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
         const now = Date.now(); if (kind === 'texts' && now - lastTap < 350) { lastTap = 0; return textSheet(o); } lastTap = now;
         const wasSel = st.sel && st.sel.kind === kind && st.sel.i === i; st.sel = { kind, i };
         const sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y; let moved = false;
-        el.setPointerCapture(e.pointerId);
+        try { el.setPointerCapture(e.pointerId); } catch {}
         el.onpointermove = m => { const dx = (m.clientX - sx) / scale, dy = (m.clientY - sy) / scale; if (!moved && Math.hypot(dx, dy) > 3) { moved = true; pushHist(); }
           if (!moved) return; o.x = Math.max(0, Math.min(W - 40, ox + dx)); o.y = Math.max(0, Math.min(H - 40, oy + dy)); el.style.left = o.x * scale + 'px'; el.style.top = o.y * scale + 'px'; };
         el.onpointerup = () => { el.onpointermove = null; if (moved) persist(); if (moved || !wasSel) drawOverlay(); };
@@ -181,6 +181,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
 
   /* ---------- menggambar ---------- */
   let cur = null, laserPts = [], laserRAF;
+  let penSeen = false, warnedPen = false;
   const pos = e => { const r = ink.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / scale), Math.round((e.clientY - r.top) / scale)]; };
   const eraseAt = (x, y) => { const R = SIZES.penghapus[st.size] / 2; const before = page.ink.length;
     page.ink = page.ink.filter(s => { const pts = shapePoints(s); const step = pts ? 2 : 3; const arr = pts || s.p;
@@ -195,8 +196,11 @@ export async function renderCanvas(root, key, title = 'Halaman') {
       ix.restore(); laserRAF = requestAnimationFrame(laserLoop); } else laserRAF = null; };
 
   ink.addEventListener('pointerdown', e => {
-    if (ps.stylusOnly && e.pointerType === 'touch') return; // jari untuk scroll
-    e.preventDefault(); ink.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'pen') penSeen = true;
+    if (ps.stylusOnly && e.pointerType === 'touch') { // jari untuk scroll
+      if (!penSeen && !warnedPen && st.tool !== 'pilih') { warnedPen = true; setTimeout(() => toast('Mode stylus aktif, jadi jari/stylus pasif tidak menulis. Matikan di ⚙️ kalau stylusmu tidak terbaca.'), 400); }
+      return; }
+    e.preventDefault(); try { ink.setPointerCapture(e.pointerId); } catch {}
     const [x, y] = pos(e); const t = st.tool;
     if (t === 'teks') return textSheet(null, x, y);
     if (t === 'stiker') { pushHist(); const pk = st.sticker.startsWith('pk:') ? st.sticker.slice(3) : null;
@@ -279,18 +283,20 @@ export async function renderCanvas(root, key, title = 'Halaman') {
   }
 
   function toolSettings() {
-    const list = ps.tools.map(t => ({ ...t })); Object.keys(TOOLS).forEach(k => list.some(t => t.k === k) || list.push({ k, on: false }));
+    let so = !!ps.stylusOnly; const list = ps.tools.map(t => ({ ...t })); Object.keys(TOOLS).forEach(k => list.some(t => t.k === k) || list.push({ k, on: false }));
     const draw = (el, close) => {
-      el.innerHTML = `<div class="grab"></div><h2>Atur alat tulis</h2><p class="small muted">Nyalakan alat yang kamu butuhkan dan atur urutannya di toolbar.</p>
+      el.innerHTML = `<div class="grab"></div><h2>Atur alat tulis</h2>
+        <label class="row card tint" style="margin-top:10px"><span class="grow"><b>✍️ Mode stylus saja</b><div class="small muted">Hanya pen aktif (Apple Pencil, S Pen, pen tablet) yang menulis; jari untuk menggulir & geser halaman. Stylus pasif/karet terbaca sebagai jari, jadi biarkan mode ini mati.</div></span>
+          <span class="toggle"><input type="checkbox" id="so" ${so ? 'checked' : ''}/><span></span></span></label>
+        <p class="small muted" style="margin-top:14px">Nyalakan alat yang kamu butuhkan dan atur urutannya di toolbar.</p>
         <div class="list">${list.map((t, i) => `<div class="item" style="cursor:default"><span style="font-size:1.3rem">${TOOLS[t.k][0]}</span><b class="grow">${TOOLS[t.k][1]}</b>
           <button class="btn sm ghost" data-up="${i}" ${i ? '' : 'disabled'}>↑</button><label class="toggle"><input type="checkbox" data-on="${i}" ${t.on ? 'checked' : ''}/><span></span></label></div>`).join('')}</div>
-        <label class="row" style="margin-top:14px"><span class="grow"><b>✍️ Mode stylus saja</b><div class="small muted">Hanya stylus yang menulis, jari untuk scroll (cocok untuk tablet + pen)</div></span>
-          <span class="toggle"><input type="checkbox" id="so" ${ps.stylusOnly ? 'checked' : ''}/><span></span></span></label>
-        <button class="btn block" id="ok" style="margin-top:14px">Simpan</button>`;
+        <div style="position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 4px;margin-top:6px"><button class="btn block" id="ok">Simpan</button></div>`;
+      el.querySelector('#so').onchange = e => (so = e.target.checked);
       el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(el, close); });
       el.querySelectorAll('[data-on]').forEach(b => b.onchange = () => (list[+b.dataset.on].on = b.checked));
       el.querySelector('#ok').onclick = () => { if (!list.some(t => t.on)) return toast('Nyalakan minimal satu alat');
-        ps.tools = list; ps.stylusOnly = el.querySelector('#so').checked; savePset({ tools: list, stylusOnly: ps.stylusOnly });
+        ps.tools = list; ps.stylusOnly = so; savePset({ tools: list, stylusOnly: so }); toast(so ? 'Mode stylus aktif: jari untuk menggulir' : 'Jari & stylus bisa menulis');
         if (!list.find(t => t.k === st.tool)?.on) st.tool = list.find(t => t.on).k; close(); drawTools(); drawOverlay(); };
     };
     sheet('', draw);
