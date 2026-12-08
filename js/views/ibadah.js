@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, monthLabel } from '../ui.js';
+import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, monthLabel, haptic } from '../ui.js';
 import { SHOLAT, STATUS, SUNNAH, PUASA, QURAN_PAGES, SURAH, DZIKIR, settings, saveSettings, getLog, saveLog, myLogs, partnerLog,
   sholatDone, streak, lastDays, jadwalHariIni, nextPrayer, fmtMins, startReminder, sunnahList, dzikirList, newKey, ibadahScore } from '../ibadah.js';
 import { txOf, thisMonth, myCategories, shiftMonth } from '../calc.js';
@@ -195,8 +195,8 @@ function renderDzikir(root) {
     <button id="tap" style="display:block;margin:24px auto 10px;width:260px;height:260px;border-radius:50%;border:0;background:var(--surface);box-shadow:0 14px 40px -18px var(--accent);position:relative;cursor:pointer;touch-action:manipulation">
       <svg viewBox="0 0 240 240" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="120" cy="120" r="110" fill="none" stroke="var(--surface2)" stroke-width="10"/>
         <circle id="ring" cx="120" cy="120" r="110" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(r / d.n) * C} ${C}" transform="rotate(-90 120 120)"/></svg>
-      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl;padding:0 26px;line-height:1.5">${d.ar ? esc(d.ar) : `<span style="font-family:var(--heading);direction:ltr;font-size:1.1rem">${esc(d.l)}</span>`}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small muted">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
-    <p class="center small muted">Ketuk lingkaran untuk menghitung. HP bergetar setiap ${d.n} hitungan.</p>
+      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl;padding:0 26px;line-height:1.5">${d.ar ? esc(d.ar) : `<span style="font-family:var(--heading);direction:ltr;font-size:1.1rem">${esc(d.l)}</span>`}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small muted" id="sub">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
+    <p class="center small muted">Ketuk lingkaran untuk menghitung. HP bergetar kuat setiap mencapai ${d.n}.</p>
     <div class="card"><b>Total hari ini</b><div class="list">${LIST.map(x => `<div class="row between small" style="padding:6px 0"><span>${esc(x.l)}</span><b data-tot="${x.k}">${log.dzikir?.[x.k] || 0}</b></div>`).join('')}</div>
       <button class="btn line sm" data-reset style="margin-top:8px">Reset ${esc(d.l)}</button></div>`;
   document.querySelector('[data-atur-dz]').onclick = () => editDzikir(() => renderDzikir(root));
@@ -204,8 +204,12 @@ function renderDzikir(root) {
   let pending = 0, t;
   root.querySelector('#tap').onclick = () => {
     const l = getLog(); const v = (l.dzikir?.[d.k] || 0) + 1; l.dzikir = { ...l.dzikir, [d.k]: v };
-    const rr = v % d.n; root.querySelector('#cnt').textContent = rr; const tot = root.querySelector(`[data-tot="${d.k}"]`); if (tot) tot.textContent = v; root.querySelector('#ring').setAttribute('stroke-dasharray', `${(rr / d.n) * C} ${C}`);
-    navigator.vibrate?.(rr === 0 ? [80, 60, 80] : 8);
+    const rr = v % d.n, done = rr === 0; const ring = root.querySelector('#ring'); const tot = root.querySelector(`[data-tot="${d.k}"]`); if (tot) tot.textContent = v;
+    root.querySelector('#cnt').textContent = done ? `${d.n} ✓` : rr; ring.setAttribute('stroke-dasharray', `${(done ? 1 : rr / d.n) * C} ${C}`);
+    const sub = root.querySelector('#sub'); if (sub) sub.textContent = `dari ${d.n}${Math.floor(v / d.n) ? ` · ${Math.floor(v / d.n)} putaran` : ''}`;
+    if (done) { haptic([300, 120, 300]); root.querySelector('#tap').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 380 });
+      toast(`✓ ${d.l} ${d.n}x selesai`); }
+    else haptic(20);
     // simpan dengan jeda agar ringan
     store.data.ibadah_logs = [l, ...store.data.ibadah_logs.filter(x => x.id !== l.id)];
     clearTimeout(t); t = setTimeout(() => saveLog(getLog()), 1200);

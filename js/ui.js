@@ -54,3 +54,17 @@ export function compressImage(file, max = 1400, q = 0.82) {
     img.onerror = rej; img.src = url;
   });
 }
+
+/* Getar: Android pakai Vibration API; iPhone (Safari tidak punya vibrate) pakai trik switch iOS 18+ yang memicu haptic. */
+let hapEl;
+export function haptic(pattern = 15) {
+  try { if (navigator.vibrate && navigator.vibrate(pattern)) return true; } catch {}
+  try {
+    if (!hapEl) { hapEl = document.createElement('label'); hapEl.setAttribute('aria-hidden', 'true');
+      hapEl.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      hapEl.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(hapEl); }
+    const n = Array.isArray(pattern) ? Math.ceil(pattern.length / 2) : 1;
+    for (let i = 0; i < n; i++) i ? setTimeout(() => hapEl.click(), i * 180) : hapEl.click();
+  } catch {}
+  return false;
+}
