@@ -5,6 +5,7 @@ import { uid } from '../store.js';
 import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
+import { openShareRecap } from '../share-recap.js';
 
 const fState = { month: thisMonth(), wallet: 'all', tab: 'tx', cat: null };
 
@@ -50,6 +51,7 @@ export function renderFinance(root) {
       <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
       <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
       <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
+    <button class="btn line block" data-recap style="margin-top:12px">📤 Kirim rekap ke WhatsApp</button>
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
@@ -67,6 +69,7 @@ export function renderFinance(root) {
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fState.tab = b.dataset.tab; renderFinance(root); });
   root.querySelector('[data-add]').onclick = () => openTxForm();
   root.querySelector('[data-transfer]').onclick = () => openTransferForm();
+  root.querySelector('[data-recap]').onclick = () => openShareRecap(fState.wallet);
   root.querySelector('[data-period]').onclick = () => editPeriod(() => { fState.month = thisMonth(); renderFinance(root); });
   root.querySelectorAll('[data-cat]').forEach(r => r.onclick = () => { fState.cat = r.dataset.cat; fState.tab = 'tx'; renderFinance(root); root.querySelector('#tabc')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   root.querySelector('[data-clearcat]')?.addEventListener('click', () => { fState.cat = null; renderFinance(root); });
