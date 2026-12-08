@@ -68,14 +68,22 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     ${isNote ? (() => { const n = notePageCount(base); return `<div class="cv-pager"><button class="btn sm ghost" data-pg="${pno - 1}" ${pno > 1 ? '' : 'disabled'} aria-label="Halaman sebelumnya">‹</button>
       <b class="small">Hal. ${pno} / ${n}</b><button class="btn sm ghost" data-pg="${pno + 1}" ${pno < n ? '' : 'disabled'} aria-label="Halaman berikutnya">›</button>
       <button class="btn sm" data-addpg>＋ Halaman</button>${pno > 1 && pno === n ? `<button class="btn sm ghost" data-delpg aria-label="Hapus halaman ini">🗑</button>` : ''}</div>`; })() : ''}`;
+  let flipPage = null;
   if (isNote) {
     const go = async k => { clearTimeout(saveT); await savePage(page).catch(() => {}); location.replace('#/planner/kanvas/' + encodeURIComponent(k)); };
+    flipPage = async dir => { const n = notePageCount(base), to = pno + dir; const w = root.querySelector('#wrap');
+      if (to < 1 || to > n) { w.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 18}px)` }, { transform: 'translateX(0)' }], { duration: 260 });
+        if (to > n) toast('Ini halaman terakhir. Ketuk ＋ Halaman untuk menambah'); return; }
+      sessionStorage.setItem('cv-slide', String(dir));
+      await w.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-dir * 40}%)`, opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished;
+      go(notePageKey(base, to)); };
     root.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go(notePageKey(base, +b.dataset.pg)));
     root.querySelector('[data-addpg]').onclick = async () => { clearTimeout(saveT); await savePage(page).catch(() => {}); const k = await addNotePage(base); toast('Halaman baru ditambahkan'); location.replace('#/planner/kanvas/' + encodeURIComponent(k)); };
     root.querySelector('[data-delpg]')?.addEventListener('click', async () => { if (!(await confirmSheet(`Hapus halaman ${pno} beserta isinya?`))) return; clearTimeout(saveT); await removeNotePage(base, pno); location.replace('#/planner/kanvas/' + encodeURIComponent(notePageKey(base, pno - 1))); });
   }
   const wrap = root.querySelector('#wrap'), bg = root.querySelector('#bg'), ink = root.querySelector('#ink'), ov = root.querySelector('#ov');
   const bx = bg.getContext('2d'), ix = ink.getContext('2d');
+  { const sd = +sessionStorage.getItem('cv-slide'); if (sd) { sessionStorage.removeItem('cv-slide'); wrap.animate([{ transform: `translateX(${sd * 40}%)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 200, easing: 'ease-out' }); } }
   let scale = 1;
 
   const size = () => {
@@ -217,6 +225,37 @@ export async function renderCanvas(root, key, title = 'Halaman') {
     page.ink.push(c); redraw(); persist();
   };
   ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', end);
+
+  // Geser halaman buku: 2 jari di mana saja, atau 1 jari bila jari tidak dipakai menulis (mode stylus / alat Pilih) dan di bilah halaman
+  if (isNote) {
+    const pts = new Map(); let sw = null, histMark = 0;
+    const avg = () => { let x = 0, y = 0; pts.forEach(p => { x += p[0]; y += p[1]; }); return [x / pts.size, y / pts.size]; };
+    const oneFinger = e => e.pointerType === 'touch' && (ps.stylusOnly || st.tool === 'pilih') && !e.target.closest('.cv-obj');
+    wrap.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      if (!pts.size) histMark = undo.length;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { // jari kedua: batalkan coretan yang baru dimulai, mulai geser
+        e.stopPropagation(); e.preventDefault(); cur = null;
+        if (undo.length > histMark) { const sn = undo.pop(); Object.assign(page, JSON.parse(sn)); redo = []; drawOverlay(); }
+        redraw(); const [x, y] = avg(); sw = { x, y, two: true };
+      } else if (pts.size === 1 && oneFinger(e)) sw = { x: e.clientX, y: e.clientY, two: false };
+      else if (pts.size > 2) e.stopPropagation();
+    }, true);
+    wrap.addEventListener('pointermove', e => { if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (sw?.two && pts.size >= 2) { const [x] = avg(); wrap.style.transform = `translateX(${(x - sw.x) * 0.35}px)`; } }, true);
+    const up = e => { if (!pts.has(e.pointerId)) return;
+      const [x, y] = sw?.two ? avg() : pts.get(e.pointerId); pts.delete(e.pointerId);
+      if (!sw) return; if (sw.two && pts.size) return; // tunggu semua jari terangkat
+      const dx = x - sw.x, dy = y - sw.y; const wasTwo = sw.two; sw = null; wrap.style.transform = '';
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) flipPage(dx < 0 ? 1 : -1);
+      else if (wasTwo) { /* geser terlalu pendek: abaikan */ } };
+    wrap.addEventListener('pointerup', up, true); wrap.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (!pts.size) { sw = null; wrap.style.transform = ''; } }, true);
+    const pager = root.querySelector('.cv-pager'); let ps0 = null;
+    pager.addEventListener('pointerdown', e => { if (!e.target.closest('button')) ps0 = [e.clientX, e.clientY]; });
+    pager.addEventListener('pointerup', e => { if (!ps0) return; const dx = e.clientX - ps0[0], dy = e.clientY - ps0[1]; ps0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) flipPage(dx < 0 ? 1 : -1); });
+    if (!localStorage.getItem('tertata-swipe-tip') && notePageCount(base) > 1) { localStorage.setItem('tertata-swipe-tip', '1'); setTimeout(() => toast('Tip: geser 2 jari ke kiri/kanan untuk pindah halaman 👆👆'), 600); }
+  }
 
   // Tambah teks baru (x,y) atau ubah teks yang sudah ditempel (existing)
   function textSheet(existing, x = 0, y = 0) {
