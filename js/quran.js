@@ -25,14 +25,15 @@ function merge(ar, id) {
   return ar.map((a, i) => {
     const s = a.surah?.number; let text = a.text.replace(/^﻿/, '');
     // ayat 1 setiap surah (kecuali Al-Fatihah) diawali basmalah di data Tanzil: dipisah agar tampil sebagai judul
-    if (a.numberInSurah === 1 && s !== 1 && text.startsWith(BISMILLAH)) text = text.slice(BISMILLAH.length).trim();
+    if (a.numberInSurah === 1 && s !== 1) { const w = text.split(/\s+/);
+      if (w.length > 4 && w[0].replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '') === 'بسم') text = w.slice(4).join(' '); }
     return { n: a.number, s, a: a.numberInSurah, p: a.page, j: a.juz, sajda: !!a.sajda, ar: text, id: id[i]?.text || '' };
   });
 }
 
 // kind: 'surah' | 'juz' | 'hal'
 export async function loadAyat(kind, num) {
-  const key = `quran:${kind}:${num}`;
+  const key = `quran:v1:${kind}:${num}`;
   const cached = await kv.get(key); if (cached) return cached;
   let ayat;
   if (kind === 'surah') {
