@@ -161,3 +161,16 @@ body.no-nav .bottomnav{display:none}
 
 /* navigasi halaman buku catatan */
 .cv-pager{touch-action:pan-y;position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);z-index:5}
+
+/* Al-Qur'an */
+.qno{font-size:.85rem;font-weight:700}
+.qhead{margin:14px 0 6px;background:var(--surface2)}
+.qar{font-family:'Amiri Quran','Scheherazade New','Traditional Arabic',serif;direction:rtl;text-align:right;font-size:var(--qsize,1.85rem);line-height:2.25;margin:6px 0 4px;word-spacing:2px}
+.qayah{padding:12px 4px;border-bottom:1px dashed var(--line);cursor:pointer;scroll-margin:90px;border-radius:12px;transition:background .25s}
+.qayah .qtr{font-size:.92rem;color:var(--text);opacity:.85}
+.no-tr .qtr{display:none}
+.qbadge{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--surface2);font-weight:700;color:var(--text)}
+.qayah.marked{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.qayah.playing{background:color-mix(in srgb,var(--accent2,#8FB9A8) 22%,transparent)}
+.qplayer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:536px;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 30px -12px rgba(0,0,0,.4);z-index:35}
+.qplayer[hidden]{display:none}

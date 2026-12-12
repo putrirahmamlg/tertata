@@ -13,13 +13,14 @@ import { start as startReminders } from './reminders.js';
 import { renderSoon } from './views/soon.js';
 import { renderIbadah } from './views/ibadah.js';
 import { renderPlanner } from './views/planner.js';
+import { renderQuran, stopAudio } from './views/quran.js';
 
 const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
   ibadah: renderIbadah, pengingat: renderReminders, rutin: renderRecurring,
-  planner: renderPlanner,
+  planner: renderPlanner, quran: renderQuran,
 };
 
 const view = () => document.getElementById('view');
@@ -28,10 +29,11 @@ async function route(keepScroll = false) {
   const y = window.scrollY;
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'beranda').split('/');
   document.getElementById('sheet-root').innerHTML = '';
+  if (name !== 'quran') stopAudio();
   const needOnb = !store.profile?.onboarded;
   if (needOnb && name !== 'akun') { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = ''; return renderOnboarding(view()); }
   document.body.classList.toggle('no-nav', false);
-  document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || (name === 'budget' || name === 'target' || name === 'dompet' || name === 'rutin') && a.dataset.nav === 'keuangan'));
+  document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || name === 'quran' && a.dataset.nav === 'ibadah' || (name === 'budget' || name === 'target' || name === 'dompet' || name === 'rutin') && a.dataset.nav === 'keuangan'));
   const fn = routes[name] || renderHome;
   view().innerHTML = '';
   if (!keepScroll) window.scrollTo(0, 0);
@@ -41,7 +43,7 @@ async function route(keepScroll = false) {
 export const rerender = () => route();
 
 let rerenderT;
-store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(true); }, 60); });
+store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir|quran\/)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(true); }, 60); });
 
 window.addEventListener('partner-tx', e => {
   const t = e.detail; if (t.type?.startsWith('transfer')) return; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);

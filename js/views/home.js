@@ -4,7 +4,7 @@ import { summary, budgets, txOf, thisMonth, walletsTotal } from '../calc.js';
 import { txRow } from './finance.js';
 import { getPage as getPlan, savePage as savePlan, dayKey, upcomingYearly, onThisDay, DIARY_TAGS } from '../planner.js';
 import { todayISO } from '../ui.js';
-import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT } from '../ibadah.js';
+import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT, SURAH } from '../ibadah.js';
 
 export const WIDGETS = {
   ringkasan: '💰 Ringkasan keuangan', ibadah: '🕌 Ibadah hari ini', planner: '📒 To-do hari ini', diary: '📖 Momen & diary', aksi: '⚡ Aksi cepat', pasangan: '💑 Kartu pasangan', budget: '🎯 Peringatan budget',
@@ -45,7 +45,9 @@ export function renderHome(root) {
     ibadah: () => { const l = getLog(); const n = sholatDone(l);
       return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">🕌</div>
         <div class="grow"><b id="np">${ibSettings().loc ? 'Memuat jadwal…' : 'Atur lokasi jadwal sholat'}</b><div class="small muted">Sholat ${n}/5 hari ini · 🔥 ${streak()} hari</div></div>
-        <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>`; },
+        <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>
+      <a href="${ibSettings().quran_mark ? `#/quran/surah/${ibSettings().quran_mark.s}/${ibSettings().quran_mark.a}` : '#/quran'}" class="card row" style="margin-top:10px;text-decoration:none;color:inherit"><div class="ico">📖</div>
+        <div class="grow"><b>${ibSettings().quran_mark ? 'Lanjut baca Al-Qur\'an' : 'Baca Al-Qur\'an'}</b><div class="small muted">${ibSettings().quran_mark ? `${SURAH[ibSettings().quran_mark.s - 1]} : ${ibSettings().quran_mark.a} · ` : ''}Tilawah hari ini ${l.tilawah || 0} hlm</div></div><span class="muted">›</span></a>`; },
     planner: () => { const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
       return `<div class="section-title"><h2>To-do hari ini</h2><a href="#/planner">Planner</a></div><div class="card">${open.length ? open.map(t => `<div class="task"><button class="ck" data-hck="${t.i}"></button><div class="grow tx">${t.time ? `<b class="small" style="color:var(--accent)">${t.time}</b> ` : ''}${esc(t.t)}</div></div>`).join('')
         : `<p class="small muted" style="margin:0">${pg.tasks.length ? 'Semua tugas hari ini beres 🎉' : 'Belum ada to-do. <a href="#/planner">Tulis rencanamu</a>'}</p>`}</div>`; },

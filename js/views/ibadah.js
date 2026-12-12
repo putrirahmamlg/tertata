@@ -42,6 +42,8 @@ async function renderMain(root) {
     ${store.household && store.partner ? `<div class="card tint" style="margin-top:12px"><div class="row"><div style="font-size:1.6rem">💑</div><div class="grow"><b>${esc(store.partner.name || 'Pasangan')} hari ini</b>
       <div class="small muted">${pl ? `Sholat ${sholatDone(pl)}/5${pl.tilawah ? ` · tilawah ${pl.tilawah} hlm` : ''}${pl.puasa ? ' · puasa' : ''}` : 'Belum ada catatan'}</div></div>
       <button class="btn sm" data-nudge>Ingatkan</button></div></div>` : ''}
+    <a class="card row" href="#/quran" style="margin-top:22px;text-decoration:none;color:inherit"><div class="ico">📖</div><div class="grow"><b>Baca Al-Qur'an</b>
+      <div class="small muted">${s.quran_mark ? `Lanjutkan ${SURAH[s.quran_mark.s - 1]} : ${s.quran_mark.a}` : 'Mushaf, terjemah Kemenag & murottal'}</div></div><span class="btn sm">${s.quran_mark ? 'Lanjut' : 'Buka'}</span></a>
     <div class="section-title"><h2>Lainnya</h2></div>
     <div class="grid2">
       <a class="tile" href="#/ibadah/tilawah"><div class="ico">📖</div><b>Tilawah</b><div class="small muted">Hal. ${s.page_pos}/${QURAN_PAGES} · hari ini ${log.tilawah || 0} hlm</div></a>
@@ -132,9 +134,11 @@ function renderTilawah(root) {
   const week = lastDays(7); const total7 = week.reduce((a, x) => a + (+x.log.tilawah || 0), 0);
   root.innerHTML = `<div class="hero center"><div class="sub">Posisi bacaan</div><div class="big">Hal. ${pos}</div><div class="sub">Juz ${juz} · ${Math.round((pos / QURAN_PAGES) * 100)}% menuju khatam${s.khatam_count ? ` · sudah khatam ${s.khatam_count}×` : ''}</div>
       <div class="progress" style="margin-top:12px;background:rgba(255,255,255,.25)"><i style="width:${(pos / QURAN_PAGES) * 100}%;background:#fff"></i></div></div>
+    <a class="btn block" style="margin-top:12px" href="#/quran/hal/${Math.min(QURAN_PAGES, pos + 1)}">📖 Baca di aplikasi mulai hal. ${Math.min(QURAN_PAGES, pos + 1)}</a>
     <div class="card" style="margin-top:12px"><b>Hari ini: ${log.tilawah || 0} halaman</b><p class="small muted" style="margin:4px 0 10px">Target ${perDay} halaman/hari agar khatam dalam ${daysLeft} hari lagi.</p>
       <div class="row wrap">${[1, 2, 5, 10, 20].map(n => `<button class="chip" data-add="${n}">+${n} hlm</button>`).join('')}</div>
-      <div class="row" style="margin-top:10px"><input class="input grow" id="pg" inputmode="numeric" placeholder="atau ketik halaman terakhir (1–604)"/><button class="btn" data-set>OK</button></div></div>
+      <div class="row" style="margin-top:10px"><input class="input grow" id="pg" inputmode="numeric" placeholder="atau ketik halaman terakhir (1–604)"/><button class="btn" data-set>OK</button></div>
+      <p class="small muted" style="margin:10px 0 0">Membaca dari menu Al-Qur'an? Halamannya tercatat otomatis saat Kakak menandai terakhir baca.</p></div>
     <div class="card"><div class="row between"><b>7 hari terakhir</b><span class="small muted">${total7} halaman</span></div>
       <div class="row between" style="align-items:flex-end;margin-top:10px">${week.map(({ d, log: l }) => `<div class="center" style="flex:1"><div style="height:50px;display:flex;align-items:flex-end;justify-content:center"><div style="width:55%;max-width:20px;height:${Math.max(3, Math.min(50, (l.tilawah || 0) * 2.5))}px;border-radius:5px;background:var(--accent);opacity:${l.tilawah ? 1 : .15}"></div></div><div class="small muted">${HARI3[d.getDay()]}</div></div>`).join('')}</div></div>
     <div class="card"><b>🎯 Target khatam</b><div class="chips" style="margin-top:10px">${[[30, '1 bulan'], [60, '2 bulan'], [90, '3 bulan'], [10, '10 hari (Ramadhan)']].map(([d, l]) => `<button class="chip ${s.khatam_days === d ? 'on' : ''}" data-kd="${d}">${l}</button>`).join('')}</div></div>`;
