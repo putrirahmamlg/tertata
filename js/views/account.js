@@ -15,7 +15,8 @@ export async function renderAccount(root) {
     const localTx = (await local.all('transactions')).length;
     root.innerHTML = `<div class="card"><p class="small muted">Masuk sebagai</p><h2>${esc(store.user.email)}</h2><p class="small muted">Data tersinkron otomatis ke semua perangkat yang login dengan akun ini.</p></div>
       ${localTx ? `<div class="card tint"><b>📦 Ada ${localTx} transaksi dari mode lokal</b><p class="small muted">Pindahkan ke akunmu supaya ikut tersinkron.</p><button class="btn sm" data-import>Pindahkan sekarang</button></div>` : ''}
-      <button class="btn line block" style="margin-top:14px" data-out>Keluar</button>`;
+      <a class="btn ghost block" style="margin-top:14px" href="#/sandi-baru">🔑 Ganti kata sandi</a>
+      <button class="btn line block" style="margin-top:10px" data-out>Keluar</button>`;
     root.querySelector('[data-out]').onclick = async () => { if (await confirmSheet('Keluar dari akun?', 'Keluar')) { await store.sb.auth.signOut(); location.hash = ''; location.reload(); } };
     root.querySelector('[data-import]')?.addEventListener('click', e => importLocal(e.target));
     return;
@@ -46,6 +47,24 @@ export async function renderAccount(root) {
   };
   draw();
 }
+export function renderNewPassword(root) {
+  topbar('Kata sandi baru', { back: !store.recovery });
+  if (store.mode !== 'cloud') { root.innerHTML = `<div class="empty"><div class="e">🔑</div><p>Link reset sudah kedaluwarsa atau belum masuk.<br>Minta link baru lewat "Lupa kata sandi?" di halaman Masuk.</p><a class="btn" href="#/akun">Ke halaman Masuk</a></div>`; return; }
+  root.innerHTML = `<div class="center" style="margin:10px 0 18px"><div style="font-size:2.6rem">🔑</div><h2>Buat kata sandi baru</h2><p class="small muted">${esc(store.user.email)}</p></div>
+    <label class="f">Kata sandi baru</label><input class="input" id="pw1" type="password" autocomplete="new-password" placeholder="min. 6 karakter" />
+    <label class="f">Ulangi kata sandi baru</label><input class="input" id="pw2" type="password" autocomplete="new-password" />
+    <button class="btn block" id="go" style="margin-top:18px">Simpan kata sandi</button>`;
+  root.querySelector('#go').onclick = async () => {
+    const a = root.querySelector('#pw1').value, b = root.querySelector('#pw2').value, btn = root.querySelector('#go');
+    if (a.length < 6) return toast('Kata sandi minimal 6 karakter');
+    if (a !== b) return toast('Kedua kata sandi belum sama');
+    btn.disabled = true; btn.textContent = 'Menyimpan…';
+    const { error } = await store.sb.auth.updateUser({ password: a });
+    if (error) { btn.disabled = false; btn.textContent = 'Simpan kata sandi'; return toast(/different from the old/i.test(error.message) ? 'Kata sandi baru harus beda dari yang lama' : error.message); }
+    store.recovery = false; toast('Kata sandi berhasil diganti ✅'); location.hash = '#/beranda';
+  };
+}
+
 const trAuth = m => /invalid login/i.test(m) ? 'Email atau kata sandi salah' : /already registered/i.test(m) ? 'Email sudah terdaftar, silakan masuk' : m;
 
 async function importLocal(btn) {

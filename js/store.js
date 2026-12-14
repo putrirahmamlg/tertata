@@ -51,11 +51,14 @@ export const store = {
   async init() {
     if (this.cloudReady) {
       try {
+        // link reset kata sandi dari email membawa type=recovery; tandai sebelum Supabase membersihkan URL
+        this.recovery = /type=recovery/.test(location.hash + location.search);
         const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
         this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
         const { data } = await this.sb.auth.getSession();
         if (data.session) await this.enterCloud(data.session.user);
-        this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') location.reload(); });
+        this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') location.reload(); if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
+        if (this.recovery && data.session) location.hash = '#/sandi-baru';
       } catch (e) { console.warn('Cloud tidak tersedia, pakai mode lokal', e); }
     }
     if (this.mode === 'local') await this.loadLocal();

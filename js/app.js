@@ -7,7 +7,7 @@ import { renderFinance, renderBudget, renderGoals, renderTxDetail, renderWallets
 import { startRecurring } from './recurring.js';
 import { renderScan } from './views/scan.js';
 import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings.js';
-import { renderAccount, renderCouple, renderLicense, renderBonus } from './views/account.js';
+import { renderAccount, renderCouple, renderLicense, renderBonus, renderNewPassword } from './views/account.js';
 import { renderReminders } from './views/reminders.js';
 import { start as startReminders } from './reminders.js';
 import { renderSoon } from './views/soon.js';
@@ -18,7 +18,7 @@ import { renderQuran, stopAudio } from './views/quran.js';
 const routes = {
   beranda: renderHome, keuangan: renderFinance, budget: renderBudget, target: renderGoals, dompet: renderWallets,
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
-  akun: renderAccount, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
+  akun: renderAccount, 'sandi-baru': renderNewPassword, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
   ibadah: renderIbadah, pengingat: renderReminders, rutin: renderRecurring,
   planner: renderPlanner, quran: renderQuran,
 };
@@ -31,7 +31,7 @@ async function route(keepScroll = false) {
   document.getElementById('sheet-root').innerHTML = '';
   if (name !== 'quran') stopAudio();
   const needOnb = !store.profile?.onboarded;
-  if (needOnb && name !== 'akun') { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = ''; return renderOnboarding(view()); }
+  if (needOnb && name !== 'akun' && name !== 'sandi-baru') { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = ''; return renderOnboarding(view()); }
   document.body.classList.toggle('no-nav', false);
   document.querySelectorAll('.bottomnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === name || name === 'quran' && a.dataset.nav === 'ibadah' || (name === 'budget' || name === 'target' || name === 'dompet' || name === 'rutin') && a.dataset.nav === 'keuangan'));
   const fn = routes[name] || renderHome;
