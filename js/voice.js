@@ -4,10 +4,24 @@ import { store } from './store.js';
 import { sheet, esc, rp, toast, fmtDay, haptic } from './ui.js';
 import { myCategories } from './calc.js';
 import { openTxForm } from './views/finance.js';
+import { CONFIG } from './config.js';
 
 const MAX_SEC = 15;
 const todayWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-const quotaLeftLocal = () => { const p = store.profile || {}; const lim = 2; return p.voice_day === todayWIB() ? Math.max(0, lim - (p.voice_count || 0)) : lim; };
+export const isVoicePlus = () => { const u = store.profile?.voice_plus_until; return !!u && new Date(u) > new Date(); };
+export const voiceLimit = () => isVoicePlus() ? CONFIG.VOICE_PLUS_QUOTA : CONFIG.VOICE_QUOTA;
+export const voiceUsedToday = () => { const p = store.profile || {}; return p.voice_day === todayWIB() ? p.voice_count || 0 : 0; };
+const quotaLeftLocal = () => Math.max(0, voiceLimit() - voiceUsedToday());
+
+// Tawaran Suara+: kotak kecil yang bisa ditutup, hanya saat kuota harian habis (rekaman ke-3). Ditutup = tidak muncul lagi hari itu.
+const OFFER_KEY = 'tertata-voiceplus-dismiss';
+function offerBox() {
+  if (isVoicePlus() || !CONFIG.VOICE_PLUS_URL || localStorage.getItem(OFFER_KEY) === todayWIB()) return '';
+  return `<div class="card tint small" data-offer style="margin-top:12px;position:relative;padding-right:36px">
+    <button data-offer-x aria-label="Tutup" style="position:absolute;top:6px;right:8px;border:0;background:none;font-size:1rem;color:var(--muted);cursor:pointer">✕</button>
+    <b>Mau catat pakai suara lebih sering?</b><br>Dengan <b>Suara+</b>, kuotamu jadi ${CONFIG.VOICE_PLUS_QUOTA}x sehari selama 30 hari, cukup Rp15.000.
+    <a href="${CONFIG.VOICE_PLUS_URL}" target="_blank" rel="noopener" style="display:block;margin-top:6px;font-weight:600">Lihat Suara+ →</a></div>`;
+}
 
 /* ---------- rekaman → WAV 16 kHz mono (format yang pasti dibaca Gemini, dari Android maupun iPhone) ---------- */
 async function toWav(blob) {
@@ -39,7 +53,7 @@ async function sendToAI(blob) {
   return data; // { transcript, transactions[], quota_left, limit }
 }
 
-function markUsed(left, limit = 2) { store.profile = { ...(store.profile || {}), voice_day: todayWIB(), voice_count: limit - left }; }
+function markUsed(left, limit = voiceLimit()) { store.profile = { ...(store.profile || {}), voice_day: todayWIB(), voice_count: limit - left }; }
 
 /* ---------- tampilan ---------- */
 export function openVoiceEntry() {
@@ -64,9 +78,15 @@ export function openVoiceEntry() {
       box.innerHTML = `<h2>🎙 Catat pakai suara</h2>
         <p class="small muted" style="margin:4px 0 0">Tekan tombol, lalu ucapkan transaksinya. Contoh:<br><i>"beli seblak 20 ribu"</i>, <i>"bensin 30 ribu sama parkir 2 ribu"</i>, <i>"kemarin dapat transferan 500 ribu"</i></p>
         ${msg ? `<div class="card tint small" style="margin-top:12px">${msg}</div>` : ''}
-        <div class="center" style="margin:22px 0 8px"><button class="voice-btn" data-rec ${left ? '' : 'disabled'} aria-label="Mulai rekam">🎙</button></div>
-        <p class="center small muted" style="margin:0">${left ? `Sisa hari ini: <b>${left}x</b> rekaman · maks ${MAX_SEC} detik` : 'Kuota hari ini sudah habis. Besok bisa lagi ya 😊'}</p>`;
-      box.querySelector('[data-rec]')?.addEventListener('click', start);
+        <div class="center" style="margin:22px 0 8px"><button class="voice-btn" data-rec ${left ? '' : 'style="opacity:.45;box-shadow:none"'} aria-label="Mulai rekam">🎙</button></div>
+        <p class="center small muted" style="margin:0">${left ? `Sisa hari ini: <b>${left}x</b> rekaman · maks ${MAX_SEC} detik` : `Kuota ${voiceLimit()}x hari ini sudah terpakai. Besok bisa lagi ya 😊`}</p><div data-offer-slot></div>`;
+      box.querySelector('[data-rec]').addEventListener('click', () => left ? start() : showOffer());
+    };
+    const showOffer = () => {
+      const slot = box.querySelector('[data-offer-slot]'); if (!slot) return;
+      const html = offerBox(); if (!html) return toast('Kuota catat suara hari ini sudah habis');
+      slot.innerHTML = html;
+      slot.querySelector('[data-offer-x]').onclick = () => { localStorage.setItem(OFFER_KEY, todayWIB()); slot.innerHTML = ''; };
     };
 
     async function start() {
@@ -90,7 +110,7 @@ export function openVoiceEntry() {
       box.innerHTML = `<div class="center" style="padding:24px 0"><div class="loader"></div><b>AI sedang mencatat…</b><p class="small muted">Biasanya 2–5 detik</p></div>`;
       let r;
       try { r = await sendToAI(blob); }
-      catch (e) { if (e.quota_left === 0) markUsed(0); return !closed && idle('😕 ' + esc(e.message)); }
+      catch (e) { if (e.quota_left === 0) { markUsed(0); if (!closed) { idle(); showOffer(); } return; } return !closed && idle('😕 ' + esc(e.message)); }
       if (closed) return;
       markUsed(r.quota_left, r.limit);
       if (!r.transactions?.length) return idle(`🤔 Belum ada nominal yang terdengar${r.transcript ? `: <i>"${esc(r.transcript)}"</i>` : ''}. Coba sebut barang dan harganya, mis. "beli seblak 20 ribu".`);

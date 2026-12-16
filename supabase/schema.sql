@@ -288,3 +288,34 @@ $$;
 -- Hanya server (service_role) yang boleh memanggil fungsi kuota
 revoke execute on function public.use_voice_quota(uuid, date, int), public.refund_voice_quota(uuid, date) from public, anon, authenticated;
 grant execute on function public.use_voice_quota(uuid, date, int), public.refund_voice_quota(uuid, date) to service_role;
+
+-- ---------- Suara+ (langganan kuota suara, v1.4.1) ----------
+-- Kode lisensi dengan plan 'voice_plus' + duration_days (mis. 30) menambah masa Suara+ tanpa mengubah lisensi utama.
+alter table public.profiles add column if not exists voice_plus_until timestamptz;
+
+create or replace function public.redeem_license(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare l licenses%rowtype; p profiles%rowtype;
+begin
+  select * into l from licenses where code = upper(trim(p_code)) for update;
+  if not found then raise exception 'Kode lisensi tidak valid'; end if;
+  if l.redeemed_by is not null and l.redeemed_by <> auth.uid() then raise exception 'Kode lisensi sudah dipakai akun lain'; end if;
+  if l.plan = 'voice_plus' then
+    select * into p from profiles where id = auth.uid();
+    if not (p.plan in ('lifetime', 'pro') and (p.plan_expires_at is null or p.plan_expires_at > now())) then
+      raise exception 'Aktifkan lisensi Tertata dulu, baru masukkan kode Suara+';
+    end if;
+    if l.redeemed_by is not null then return l.plan; end if; -- sudah dipakai akun ini, jangan ditambah dua kali
+    update licenses set redeemed_by = auth.uid(), redeemed_at = now() where code = l.code;
+    update profiles set voice_plus_until = greatest(coalesce(voice_plus_until, now()), now()) + make_interval(days => coalesce(l.duration_days, 30))
+    where id = auth.uid();
+    return l.plan;
+  end if;
+  update licenses set redeemed_by = auth.uid(), redeemed_at = now() where code = l.code;
+  update profiles set plan = l.plan,
+    plan_expires_at = case when l.duration_days is null then null
+      else greatest(coalesce(plan_expires_at, now()), now()) + make_interval(days => l.duration_days) end
+  where id = auth.uid();
+  return l.plan;
+end $$;
+revoke execute on function public.redeem_license from anon;

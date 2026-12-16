@@ -19,3 +19,8 @@ returning code;
 
 -- Jadikan akunmu sendiri lifetime (ganti email):
 -- update public.profiles set plan = 'lifetime' where id = (select id from auth.users where email = 'emailkamu@gmail.com');
+
+-- Kode SUARA+ (kuota catat suara 20x/hari selama 30 hari). Pembeli harus sudah punya lisensi Tertata.
+-- insert into public.licenses (code, plan, duration_days)
+-- select 'TTS-' || upper(substr(md5(random()::text),1,4)) || '-' || upper(substr(md5(random()::text),1,4)), 'voice_plus', 30
+-- from generate_series(1, 100) on conflict do nothing returning code;

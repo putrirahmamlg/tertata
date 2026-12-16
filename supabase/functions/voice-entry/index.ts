@@ -2,7 +2,7 @@
 // "Catat pakai suara": rekaman suara pengguna (mis. "beli seblak 20 ribu") diubah Gemini jadi catatan keuangan.
 // Kuota harian dihitung di database lewat fungsi use_voice_quota (atomik), jadi tidak bisa diakali dari HP.
 // Deploy: supabase functions deploy voice-entry
-// Secret:  GEMINI_API_KEY (sama dengan scan-receipt). Opsional: VOICE_DAILY_QUOTA (default 2), GEMINI_MODEL
+// Secret:  GEMINI_API_KEY (sama dengan scan-receipt). Opsional: VOICE_DAILY_QUOTA (default 2), VOICE_PLUS_QUOTA (default 20), GEMINI_MODEL
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     uid = user.id;
 
     admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at').eq('id', uid).single();
+    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, voice_plus_until').eq('id', uid).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
     if (!premium) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
 
@@ -53,10 +53,11 @@ Deno.serve(async (req) => {
     const incCats = clean(body.income_categories, ['Gaji', 'Lainnya']);
 
     // Ambil 1 kuota secara atomik (gagal bila sudah habis hari ini)
-    const limit = Number(Deno.env.get('VOICE_DAILY_QUOTA') ?? 2);
+    const plus = !!p.voice_plus_until && new Date(p.voice_plus_until) > new Date();
+    const limit = plus ? Number(Deno.env.get('VOICE_PLUS_QUOTA') ?? 20) : Number(Deno.env.get('VOICE_DAILY_QUOTA') ?? 2);
     const { data: left, error: qErr } = await admin.rpc('use_voice_quota', { p_uid: uid, p_day: day, p_limit: limit });
     if (qErr) { console.error(qErr); return json({ error: 'Gagal mengecek kuota' }, 500); }
-    if (left === null || left < 0) return json({ error: `Kuota catat suara hari ini (${limit}x) sudah habis. Besok bisa lagi ya 😊`, quota_left: 0, limit }, 429);
+    if (left === null || left < 0) return json({ error: `Kuota catat suara hari ini (${limit}x) sudah habis. Besok bisa lagi ya 😊`, quota_left: 0, limit, plus }, 429);
     reserved = true;
 
     const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.1-flash-lite';
@@ -80,7 +81,7 @@ Deno.serve(async (req) => {
       category: String(t.category ?? '').slice(0, 40),
     })).filter((t: { amount: number }) => t.amount > 0);
 
-    return json({ transcript: String(d.transcript ?? '').slice(0, 500), transactions: tx, quota_left: left, limit });
+    return json({ transcript: String(d.transcript ?? '').slice(0, 500), transactions: tx, quota_left: left, limit, plus });
   } catch (e) {
     console.error(e);
     // AI gagal → kuota dikembalikan supaya pengguna tidak rugi

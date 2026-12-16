@@ -1,4 +1,5 @@
 import { store, local } from '../store.js';
+import { isVoicePlus, voiceLimit, voiceUsedToday } from '../voice.js';
 import { esc, topbar, toast, confirmSheet } from '../ui.js';
 import { CONFIG } from '../config.js';
 
@@ -124,7 +125,16 @@ export function renderLicense(root) {
     root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Pro' : 'Lifetime'}</div>
       <div class="sub">${p.plan_expires_at ? 'Aktif sampai ' + new Date(p.plan_expires_at).toLocaleDateString('id-ID') : 'Aktif selamanya, terima kasih sudah mendukung!'}</div></div>
       <div class="card"><b>Kuota Scan AI</b><p class="small muted" style="margin:4px 0 0">${p.scan_month === new Date().toISOString().slice(0, 7) ? p.scan_count : 0} / ${CONFIG.AI_SCAN_QUOTA} scan bulan ini. Kuota diperbarui tiap awal bulan.</p></div>
+      <div class="card"><b>🎙 Catat pakai suara</b><p class="small muted" style="margin:4px 0 0">${voiceUsedToday()} / ${voiceLimit()} rekaman hari ini.
+        ${isVoicePlus() ? `Suara+ aktif sampai ${new Date(p.voice_plus_until).toLocaleDateString('id-ID')}.` : `Mau ${CONFIG.VOICE_PLUS_QUOTA}x sehari? <a href="${CONFIG.VOICE_PLUS_URL}" target="_blank" rel="noopener">Ambil Suara+ →</a>`}</p>
+        <div class="row" style="gap:8px;margin-top:10px"><input class="input grow" id="vcode" placeholder="Kode Suara+" style="text-transform:uppercase;margin:0"/><button class="btn sm" data-vgo>Aktifkan</button></div></div>
       <a class="btn block" href="#/bonus">🎁 Buka bonus pembeli</a>`;
+    root.querySelector('[data-vgo]').onclick = async () => {
+      const code = root.querySelector('#vcode').value.trim().toUpperCase(); if (!code) return;
+      const { error } = await store.sb.rpc('redeem_license', { p_code: code });
+      if (error) return toast(error.message);
+      await store.refreshProfile(); toast('Suara+ aktif! 🎙'); store.emit(); renderLicense(root);
+    };
     return;
   }
   root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">

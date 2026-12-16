@@ -10,4 +10,8 @@ export const CONFIG = {
   BUY_URL: '',
   // Kuota scan AI per bulan untuk pemegang lisensi
   AI_SCAN_QUOTA: 50,
+  // Kuota catat suara per hari (dihitung di server; angka ini hanya untuk tampilan)
+  VOICE_QUOTA: 2, VOICE_PLUS_QUOTA: 20,
+  // Link beli Suara+ (langganan kuota suara 1 bulan)
+  VOICE_PLUS_URL: 'https://pu3digital.orderhero.id/form/tertata-suara-plus',
 };
