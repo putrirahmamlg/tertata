@@ -6,6 +6,7 @@ import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
 import { openShareRecap } from '../share-recap.js';
+import { openVoiceEntry } from '../voice.js';
 
 const fState = { month: thisMonth(), wallet: 'all', tab: 'tx', cat: null };
 
@@ -46,6 +47,7 @@ export function renderFinance(root) {
       <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</a></div>
     <div class="grid2" style="margin-top:12px">
       <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
+    <button class="btn line block" data-voice style="margin-top:8px">🎙 Catat pakai suara</button>
     <div class="grid2" style="margin-top:12px">
       <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(fState.month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
       <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
@@ -68,6 +70,7 @@ export function renderFinance(root) {
   root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { fState.wallet = b.dataset.w; renderFinance(root); });
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fState.tab = b.dataset.tab; renderFinance(root); });
   root.querySelector('[data-add]').onclick = () => openTxForm();
+  root.querySelector('[data-voice]').onclick = () => openVoiceEntry();
   root.querySelector('[data-transfer]').onclick = () => openTransferForm();
   root.querySelector('[data-recap]').onclick = () => openShareRecap(fState.wallet);
   root.querySelector('[data-period]').onclick = () => editPeriod(() => { fState.month = thisMonth(); renderFinance(root); });

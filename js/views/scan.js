@@ -3,6 +3,7 @@ import { topbar, esc, toast, compressImage, todayISO } from '../ui.js';
 import { scanWithAI, scanOffline } from '../ocr.js';
 import { myCategories } from '../calc.js';
 import { openTxForm } from './finance.js';
+import { openVoiceEntry } from '../voice.js';
 
 export function renderScan(root) {
   topbar('Scan Nota');
@@ -16,9 +17,11 @@ export function renderScan(root) {
         <div class="grid2" style="margin-top:14px">
           <label class="btn">📷 Kamera<input type="file" accept="image/*" capture="environment" hidden data-file /></label>
           <label class="btn ghost">🖼 Galeri<input type="file" accept="image/*" hidden data-file /></label></div></div>
+      <button class="btn line block" data-voice style="margin-top:12px">🎙 Tidak ada nota? Catat pakai suara</button>
       <div class="card" style="margin-top:12px"><b>Tips biar akurat</b><ul class="small muted" style="margin:6px 0 0;padding-left:18px">
         <li>Hindari bayangan & lipatan</li><li>Foto tegak lurus dari atas</li><li>Struk thermal yang pudar sebaiknya segera difoto</li></ul></div>
     </div>`;
+  root.querySelector('[data-voice]').onclick = () => openVoiceEntry();
   root.querySelectorAll('[data-file]').forEach(inp => inp.onchange = e => e.target.files[0] && process(e.target.files[0]));
 
   async function process(file) {

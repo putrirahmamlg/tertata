@@ -259,3 +259,32 @@ exception when duplicate_object then null; end $$;
 alter table public.planner_pages add column if not exists date date;
 alter table public.planner_pages add column if not exists meta jsonb default '{}'::jsonb;
 create index if not exists planner_diary_idx on public.planner_pages(owner_id, date desc);
+
+-- ---------- Catat pakai suara (v1.4) ----------
+-- Kuota harian dihitung di server. Kolom ini tidak bisa diubah pengguna (lihat grant update di atas).
+alter table public.profiles add column if not exists voice_day date;
+alter table public.profiles add column if not exists voice_count int default 0;
+
+-- Ambil 1 kuota secara atomik. Mengembalikan sisa kuota (>= 0) bila berhasil, -1 bila habis.
+create or replace function public.use_voice_quota(p_uid uuid, p_day date, p_limit int)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update profiles set
+    voice_count = case when voice_day = p_day then coalesce(voice_count, 0) + 1 else 1 end,
+    voice_day = p_day
+  where id = p_uid and (voice_day is distinct from p_day or coalesce(voice_count, 0) < p_limit)
+  returning voice_count into n;
+  if n is null then return -1; end if;
+  return p_limit - n;
+end $$;
+
+-- Kembalikan 1 kuota bila AI gagal memproses
+create or replace function public.refund_voice_quota(p_uid uuid, p_day date)
+returns void language sql security definer set search_path = public as $$
+  update profiles set voice_count = greatest(coalesce(voice_count, 0) - 1, 0) where id = p_uid and voice_day = p_day;
+$$;
+
+-- Hanya server (service_role) yang boleh memanggil fungsi kuota
+revoke execute on function public.use_voice_quota(uuid, date, int), public.refund_voice_quota(uuid, date) from public, anon, authenticated;
+grant execute on function public.use_voice_quota(uuid, date, int), public.refund_voice_quota(uuid, date) to service_role;
