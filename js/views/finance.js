@@ -8,7 +8,11 @@ import { guessCategory } from '../ocr.js';
 import { openShareRecap } from '../share-recap.js';
 import { openVoiceEntry } from '../voice.js';
 
-const fState = { month: thisMonth(), wallet: 'all', tab: 'tx', cat: null };
+// month null = selalu periode yang sedang berjalan (dihitung saat tampil, setelah tanggal gajian dari profil termuat)
+const fState = { month: null, wallet: 'all', tab: 'tx', cat: null };
+const curMonth = () => fState.month || thisMonth();
+// setiap kali halaman Keuangan dibuka, kembali ke periode yang sedang berjalan
+window.addEventListener('hashchange', () => { if (/^#\/keuangan\/?$/.test(location.hash)) fState.month = null; });
 
 export function txRow(t) {
   if (isTransfer(t)) { const w = walletById(t.wallet_id), peer = walletById(t.items?.transfer?.peer); const out = t.type === 'transfer_out';
@@ -34,12 +38,15 @@ export function groupedList(list) {
 
 export function renderFinance(root) {
   topbar('Keuangan', { right: `<a class="btn sm ghost" href="#/dompet">👛 Dompet</a>` });
-  const s = summary(fState.month, fState.wallet);
-  const cats = byCategory(fState.month, fState.wallet);
+  const month = curMonth();
+  const s = summary(month, fState.wallet);
+  const cats = byCategory(month, fState.wallet);
+  const notStarted = periodRange(month)[0] > todayISO();
   const wallets = store.data.wallets;
   root.innerHTML = `
     <div class="row between" style="margin-bottom:10px">
-      <button class="btn sm ghost" data-m="-1">‹</button><button class="btn sm ghost" data-period style="font-weight:700">${periodLabel(fState.month)} ⚙︎</button><button class="btn sm ghost" data-m="1">›</button></div>
+      <button class="btn sm ghost" data-m="-1">‹</button><button class="btn sm ghost" data-period style="font-weight:700">${periodLabel(month)} ⚙︎</button><button class="btn sm ghost" data-m="1">›</button></div>
+    ${notStarted ? `<div class="card tint" style="text-align:center;margin-bottom:12px"><b>Periode ini belum dimulai</b><p class="small muted" style="margin:4px 0 10px">Periode ${periodLabel(month)} baru mulai tanggal ${fmtDay(periodRange(month)[0])}.</p><button class="btn sm" data-now>Kembali ke periode sekarang</button></div>` : ''}
     ${wallets.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${fState.wallet === 'all' ? 'on' : ''}" data-w="all">Semua</button>
       ${wallets.map(w => `<button class="chip ${fState.wallet === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div>` : ''}
     <div class="hero"><div class="sub">Sisa bulan ini</div><div class="big">${rp(s.net)}</div>
@@ -49,7 +56,7 @@ export function renderFinance(root) {
       <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
     <button class="btn line block" data-voice style="margin-top:8px">🎙 Catat pakai suara</button>
     <div class="grid2" style="margin-top:12px">
-      <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(fState.month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
+      <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
       <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
       <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
       <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
@@ -58,22 +65,23 @@ export function renderFinance(root) {
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
   if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.category_id === fState.cat) : s.list;
-    tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}<div class="card">${groupedList(list)}</div>`; }
+    tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}${notStarted && !list.length ? '' : `<div class="card">${groupedList(list)}</div>`}`; }
   else {
-    const today = todayISO(); const [pa, pb] = periodRange(fState.month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
-    const ser = dailySeries(fState.month, fState.wallet); const days = ser.filter(Boolean).length;
+    const today = todayISO(); const [pa, pb] = periodRange(month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
+    const ser = dailySeries(month, fState.wallet); const days = ser.filter(Boolean).length;
     tabc.innerHTML = `<div class="card chart"><h3>Pengeluaran harian</h3><p class="small muted">Rata-rata ${rp(s.exp / Math.max(1, hi >= 0 ? hi + 1 : ser.length))}/hari · ${days} hari belanja</p>${barChart(ser, { highlight: hi })}</div>
       <div class="card"><h3 style="margin-bottom:4px">Ke mana uangmu pergi?</h3><p class="small muted" style="margin:0 0 10px">Ketuk kategori untuk melihat transaksinya</p>${cats.length ? donut(cats, s.exp) : '<p class="muted">Belum ada pengeluaran.</p>'}</div>
       ${cats.length ? `<div class="card"><h3>Kategori terbesar</h3><div class="list">${cats.map(x => `<div class="item" data-cat="${x.id}"><div class="ico" style="background:${x.cat.color}22">${x.cat.icon}</div><div class="grow"><b>${esc(x.cat.name)}</b><div class="progress" style="margin-top:6px"><i style="width:${(x.v / cats[0].v) * 100}%;background:${x.cat.color}"></i></div></div><div class="amt">${rpShort(x.v)}</div></div>`).join('')}</div></div>` : ''}`;
   }
-  root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { fState.month = shiftMonth(fState.month, +b.dataset.m); renderFinance(root); });
+  root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const m = shiftMonth(month, +b.dataset.m); fState.month = m === thisMonth() ? null : m; renderFinance(root); });
+  root.querySelector('[data-now]')?.addEventListener('click', () => { fState.month = null; renderFinance(root); });
   root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { fState.wallet = b.dataset.w; renderFinance(root); });
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fState.tab = b.dataset.tab; renderFinance(root); });
   root.querySelector('[data-add]').onclick = () => openTxForm();
   root.querySelector('[data-voice]').onclick = () => openVoiceEntry();
   root.querySelector('[data-transfer]').onclick = () => openTransferForm();
   root.querySelector('[data-recap]').onclick = () => openShareRecap(fState.wallet);
-  root.querySelector('[data-period]').onclick = () => editPeriod(() => { fState.month = thisMonth(); renderFinance(root); });
+  root.querySelector('[data-period]').onclick = () => editPeriod(() => { fState.month = null; renderFinance(root); });
   root.querySelectorAll('[data-cat]').forEach(r => r.onclick = () => { fState.cat = r.dataset.cat; fState.tab = 'tx'; renderFinance(root); root.querySelector('#tabc')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   root.querySelector('[data-clearcat]')?.addEventListener('click', () => { fState.cat = null; renderFinance(root); });
 }
