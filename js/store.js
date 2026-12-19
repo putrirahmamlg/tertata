@@ -37,6 +37,30 @@ export const local = {
 };
 export const kv = { get: async k => (await local.get('kv', k))?.v, set: (k, v) => local.put('kv', { k, v }) };
 
+/* ---------- Jalur ke Supabase lewat domain Tertata ----------
+   Beberapa provider internet memblokir *.supabase.co. Semua panggilan HTTP (login, data, RPC,
+   storage, scan AI) diarahkan ke /sb/... di domain Tertata sendiri, lalu Vercel meneruskannya
+   ke Supabase (lihat vercel.json). SUPABASE_URL tetap dipakai sebagai identitas proyek supaya
+   sesi login yang sudah ada tidak hilang. */
+const SB_ORIGIN = CONFIG.SUPABASE_URL ? new URL(CONFIG.SUPABASE_URL).origin : '';
+const SB_PROXY = CONFIG.SUPABASE_PROXY && SB_ORIGIN ? new URL(CONFIG.SUPABASE_PROXY, location.origin).href.replace(/\/$/, '') : '';
+export const viaProxy = u => (SB_PROXY && typeof u === 'string' && u.startsWith(SB_ORIGIN + '/')) ? SB_PROXY + u.slice(SB_ORIGIN.length) : u;
+function proxyFetch(input, init) {
+  if (typeof input === 'string') return fetch(viaProxy(input), init);
+  if (input instanceof URL) return fetch(viaProxy(input.href), init);
+  if (input instanceof Request && viaProxy(input.url) !== input.url) return fetch(new Request(viaProxy(input.url), input), init);
+  return fetch(input, init);
+}
+// pustaka Supabase disimpan di aplikasi sendiri (tidak bergantung pada CDN luar)
+function loadSupabaseLib() {
+  if (window.supabase?.createClient) return Promise.resolve(window.supabase);
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = new URL('vendor/supabase-2.120.1.js', import.meta.url).href;
+    sc.onload = () => window.supabase?.createClient ? res(window.supabase) : rej(new Error('supabase-js gagal dimuat'));
+    sc.onerror = () => rej(new Error('supabase-js gagal dimuat')); document.head.appendChild(sc);
+  });
+}
+
 /* ---------- Store ---------- */
 const listeners = new Set();
 export const store = {
@@ -53,8 +77,8 @@ export const store = {
       try {
         // link reset kata sandi dari email membawa type=recovery; tandai sebelum Supabase membersihkan URL
         this.recovery = /type=recovery/.test(location.hash + location.search);
-        const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-        this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+        const { createClient } = await loadSupabaseLib();
+        this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: proxyFetch } });
         const { data } = await this.sb.auth.getSession();
         if (data.session) await this.enterCloud(data.session.user);
         this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') location.reload(); if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
@@ -163,7 +187,7 @@ export const store = {
     if (path.startsWith('local:')) return (await local.get('receipts', path.slice(6)))?.dataUrl || null;
     if (!this.sb) return null;
     const { data } = await this.sb.storage.from('receipts').createSignedUrl(path, 3600);
-    return data?.signedUrl || null;
+    return viaProxy(data?.signedUrl) || null;
   },
 
   /* ----- status lisensi ----- */
