@@ -100,7 +100,8 @@ export function applyTheme(t = {}) {
   document.documentElement.dataset.dark = th.dark ? '1' : '0';
   const fams = [...new Set([th.font, th.heading])].map(f => 'family=' + f.replace(/ /g, '+') + ':wght@400;500;600;700').join('&');
   const link = document.getElementById('theme-font');
-  if (link) link.href = `https://fonts.googleapis.com/css2?${fams}&display=swap`;
+  const href = `https://fonts.googleapis.com/css2?${fams}&display=swap`;
+  if (link && link.getAttribute('href') !== href) link.setAttribute('href', href); // font tidak dimuat ulang tiap kali data disimpan
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', th.bg);
   return th;
 }

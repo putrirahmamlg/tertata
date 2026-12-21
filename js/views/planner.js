@@ -7,7 +7,7 @@ import { renderCanvas } from './canvas.js';
 import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
 import { diaryEntries, noteBase, notePageNo, removeNotebook } from '../planner.js';
 
-const P = { tab: sessionStorage.getItem('ptab') || 'harian', date: todayISO(), month: todayISO().slice(0, 7), markMode: null };
+const P = { tab: 'harian', today: todayISO(), date: todayISO(), month: todayISO().slice(0, 7), markMode: null };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function renderPlanner(root, sub, key) {
@@ -16,7 +16,9 @@ export function renderPlanner(root, sub, key) {
     const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : k.startsWith('note:') ? (getPage(noteBase(k)).title || 'Catatan') + (notePageNo(k) > 1 ? ` · hal. ${notePageNo(k)}` : '') : pg.title || 'Catatan';
     return renderCanvas(root, k, title);
   }
+  if (sessionStorage.getItem('ptab')) P.tab = sessionStorage.getItem('ptab');
   sessionStorage.removeItem('ptab');
+  if (P.today !== todayISO()) { if (P.date === P.today) P.date = todayISO(); if (P.month === P.today.slice(0, 7)) P.month = todayISO().slice(0, 7); P.today = todayISO(); } // aplikasi terbuka melewati tengah malam
   topbar('Planner', { right: `<button class="btn sm ghost" data-today>Hari ini</button>` });
   document.querySelector('[data-today]').onclick = () => { P.date = todayISO(); P.month = P.date.slice(0, 7); renderPlanner(root); };
   root.innerHTML = `<div class="seg" style="margin-bottom:14px">${[['harian', 'Harian'], ['mingguan', 'Minggu'], ['bulanan', 'Bulan'], ['diary', 'Diary'], ['catatan', 'Buku']].map(([k, l]) => `<button data-tab="${k}" class="${P.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pc"></div>`;
@@ -35,10 +37,10 @@ function taskList(page, { placeholder = 'Tambah tugas…', withTime = false } = 
     <form class="row" data-add style="margin-top:10px">${withTime ? `<input class="input" type="time" name="tm" style="width:110px;flex:0 0 110px">` : ''}<input class="input grow" name="tx" placeholder="${placeholder}" autocomplete="off"/><button class="btn">＋</button></form>`;
 }
 function bindTasks(el, page, rerender) {
-  el.querySelectorAll('[data-ck]').forEach(b => b.onclick = async () => { const t = page.tasks[+b.dataset.ck]; t.done = !t.done; await savePage(page); if (t.done) toast('Mantap, satu beres ✨'); rerender(); });
-  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { page.tasks.splice(+b.dataset.rm, 1); await savePage(page); rerender(); });
+  el.querySelectorAll('[data-ck]').forEach(b => b.onclick = async () => { const t = page.tasks[+b.dataset.ck]; t.done = !t.done; const s = savePage(page); rerender(); await s; if (t.done) toast('Mantap, satu beres ✨'); });
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { page.tasks.splice(+b.dataset.rm, 1); const s = savePage(page); rerender(); await s; });
   el.querySelector('[data-add]').onsubmit = async e => { e.preventDefault(); const f = e.target; const t = f.tx.value.trim(); if (!t) return;
-    page.tasks.push({ t, done: false, ...(f.tm?.value ? { time: f.tm.value } : {}) }); await savePage(page); rerender(); };
+    page.tasks.push({ t, done: false, ...(f.tm?.value ? { time: f.tm.value } : {}) }); const s = savePage(page); rerender(); await s; };
 }
 
 /* ---------- Harian ---------- */
@@ -64,11 +66,15 @@ function daily(pc, root) {
       <div class="ico">✍️</div><div class="grow"><b>Halaman tulis tangan</b><div class="small muted">${page.ink?.length || page.stickers?.length ? `${page.ink.length} goresan · ${page.stickers.length} stiker` : 'Corat-coret, stiker & template ala GoodNotes'}</div></div><span class="muted">›</span></a>`;
   const re = () => renderPlanner(root);
   pc.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { P.date = addDays(P.date, +b.dataset.d); re(); });
-  pc.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => { page.mood = page.mood === +b.dataset.mood ? null : +b.dataset.mood; await savePage(page); re(); });
-  pc.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { page.habits = { ...page.habits, [b.dataset.h]: !page.habits?.[b.dataset.h] }; await savePage(page); re(); });
-  pc.querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => { await toggleDayMark(P.date, b.dataset.mk); re(); });
+  pc.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => { page.mood = page.mood === +b.dataset.mood ? null : +b.dataset.mood; const s = savePage(page); re(); await s; });
+  pc.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { page.habits = { ...page.habits, [b.dataset.h]: !page.habits?.[b.dataset.h] }; const s = savePage(page); re(); await s; });
+  pc.querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => { const s = toggleDayMark(P.date, b.dataset.mk); re(); await s; });
   pc.querySelector('[data-marks]').onclick = e => { e.preventDefault(); editMarks(re); };
-  pc.querySelector('#nt').onblur = async e => { if (e.target.value !== (page.notes || '')) { page.notes = e.target.value; await savePage(page); toast('Catatan tersimpan'); } };
+  // disimpan sambil mengetik: di iPhone, mengetuk tombol lain tidak memicu blur sehingga tulisan dulu bisa hilang
+  const nt = pc.querySelector('#nt'); let ntT = 0;
+  const saveNote = () => { clearTimeout(ntT); ntT = 0; const p = getPage(page.key); page.notes = nt.value; return savePage({ ...p, notes: nt.value }); };
+  nt.oninput = () => { page.notes = nt.value; clearTimeout(ntT); ntT = setTimeout(saveNote, 800); };
+  nt.onblur = async () => { if (!ntT) return; await saveNote(); toast('Catatan tersimpan'); };
   pc.querySelector('[data-diary]').onclick = e => { e.preventDefault(); openDiaryEditor(null, re, P.date); };
   pc.querySelectorAll('#dy [data-edit]').forEach(b => b.onclick = () => openDiaryEditor(diaryEntries().find(x => x.id === b.dataset.edit), re));
   loadPhotos(pc);
@@ -87,8 +93,9 @@ function editHabits(done) {
     let icon = IC[0];
     el.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; el.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { hs.splice(+b.dataset.del, 1); draw(el, close); });
-    el.querySelector('#ha').onclick = () => { const n = el.querySelector('#hn').value.trim(); if (!n) return; hs.push({ k: 'h' + Date.now().toString(36), n, i: icon }); draw(el, close); };
-    el.querySelector('#ok').onclick = async () => { close(); await savePset({ habits: hs }); done(); };
+    const add = () => { const n = el.querySelector('#hn').value.trim(); if (n) hs.push({ k: 'h' + Date.now().toString(36), n, i: icon }); return n; };
+    el.querySelector('#ha').onclick = () => { if (add()) draw(el, close); else el.querySelector('#hn').focus(); };
+    el.querySelector('#ok').onclick = async () => { add(); close(); await savePset({ habits: hs }); toast('Kebiasaan disimpan'); done(); };
   };
   sheet('', draw);
 }
@@ -108,9 +115,9 @@ export function editMarks(done) {
     el.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; el.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
     el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); const [i, c] = b.dataset.c.split('|'); ms[+i].c = c; draw(el, close); });
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sync(); ms.splice(+b.dataset.del, 1); draw(el, close); });
-    el.querySelector('#ma').onclick = () => { sync(); const n = el.querySelector('#mn').value.trim(); if (!n) return el.querySelector('#mn').focus();
-      ms.push({ k: 'm' + Date.now().toString(36), n, i: icon, c: MARK_COLORS[ms.length % MARK_COLORS.length] }); draw(el, close); };
-    el.querySelector('#ok').onclick = async () => { sync(); close(); await savePset({ marks: ms }); toast('Penanda disimpan'); done(); };
+    const add = () => { const n = el.querySelector('#mn').value.trim(); if (n) ms.push({ k: 'm' + Date.now().toString(36), n, i: icon, c: MARK_COLORS[ms.length % MARK_COLORS.length] }); return n; };
+    el.querySelector('#ma').onclick = () => { sync(); if (add()) draw(el, close); else el.querySelector('#mn').focus(); };
+    el.querySelector('#ok').onclick = async () => { sync(); add(); close(); await savePset({ marks: ms }); toast('Penanda disimpan'); done(); };
   };
   sheet('', draw);
 }
@@ -136,7 +143,7 @@ function weekly(pc, root) {
     </table></div>`;
   pc.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { P.date = addDays(P.date, +b.dataset.w); re(); });
   pc.querySelectorAll('[data-go]').forEach(r => r.onclick = () => { P.date = r.dataset.go; P.tab = 'harian'; re(); });
-  pc.querySelectorAll('[data-hb]').forEach(b => b.onclick = async () => { const [k, d] = b.dataset.hb.split('|'); const p = getPage(dayKey(d)); p.habits = { ...p.habits, [k]: !p.habits?.[k] }; await savePage(p); re(); });
+  pc.querySelectorAll('[data-hb]').forEach(b => b.onclick = async () => { const [k, d] = b.dataset.hb.split('|'); const p = getPage(dayKey(d)); p.habits = { ...p.habits, [k]: !p.habits?.[k] }; const s = savePage(p); re(); await s; });
   bindTasks(pc.querySelector('#wt'), wp, re);
 }
 
@@ -179,7 +186,7 @@ function monthly(pc, root) {
   pc.querySelector('[data-stop]')?.addEventListener('click', e => { e.preventDefault(); P.markMode = null; re(); });
   pc.querySelector('[data-marks]').onclick = e => { e.preventDefault(); editMarks(re); };
   pc.querySelectorAll('[data-go]').forEach(r => r.onclick = async () => {
-    if (P.markMode && r.closest('.card') && r.tagName === 'BUTTON') { await toggleDayMark(r.dataset.go, P.markMode); return re(); }
+    if (P.markMode && r.closest('.card') && r.tagName === 'BUTTON') { const s = toggleDayMark(r.dataset.go, P.markMode); re(); return s; }
     P.date = r.dataset.go; P.tab = 'harian'; re(); });
   bindTasks(pc.querySelector('#mt'), mp, re);
 }

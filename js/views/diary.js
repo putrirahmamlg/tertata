@@ -78,7 +78,7 @@ export function openDiaryEditor(entry, done, date = todayISO()) {
     drawMarks();
     el.querySelector('#dd').onchange = ev => { if (!entry) { marks = dayMarks(ev.target.value || todayISO()); drawMarks(); } };
     el.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { e.mood = e.mood === +b.dataset.md ? null : +b.dataset.md; el.querySelectorAll('[data-md]').forEach(x => x.classList.toggle('on', +x.dataset.md === e.mood)); });
-    el.querySelector('#dp').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; photoData = await compressImage(f, 1200, 0.8); el.querySelector('#pinfo').textContent = '✓ Foto dipilih'; };
+    el.querySelector('#dp').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { photoData = await compressImage(f, 1200, 0.8); } catch { return toast('Foto tidak bisa dibaca. Coba pilih foto lain.'); } el.querySelector('#pinfo').textContent = '✓ Foto dipilih'; };
     el.querySelector('#ds').onclick = async () => {
       e.title = el.querySelector('#dt').value.trim(); e.notes = el.querySelector('#db').value.trim(); e.date = el.querySelector('#dd').value || todayISO(); e.meta.yearly = el.querySelector('#dy').checked;
       if (!e.title && !e.notes) return toast('Tulis judul atau ceritanya dulu ya');

@@ -58,15 +58,15 @@ function fire(ev) {
 }
 
 /* ---------- Penjadwal ---------- */
-let timer, jadwal = null, jadwalDate = '';
+let timer, jadwal = null, jadwalDate = '', jadwalLoc = ''; // lokasi ikut dicek supaya ganti kota langsung berlaku
 const fired = new Set(JSON.parse(sessionStorage.getItem('rm-fired') || '[]'));
 const mark = k => { fired.add(k); sessionStorage.setItem('rm-fired', JSON.stringify([...fired].slice(-200))); };
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 async function loadJadwal() {
-  const t = todayISO(); if (jadwalDate === t && jadwal) return;
-  try { const j = await jadwalHariIni(); if (j?.today) { jadwal = j.today; jadwalDate = t; } } catch {}
+  const t = todayISO(), loc = JSON.stringify(ibSettings().loc || null); if (jadwalDate === t && jadwal && jadwalLoc === loc) return;
+  try { const j = await jadwalHariIni(); if (j?.today) { jadwal = j.today; jadwalDate = t; jadwalLoc = loc; } } catch {}
 }
 
 export function upcoming() { // daftar pengingat hari ini (untuk ditampilkan di halaman setelan)
@@ -105,7 +105,7 @@ export async function start() {
   // tandai semua yang sudah lewat agar tidak berbunyi beruntun saat aplikasi baru dibuka
   const d = new Date(); const now = d.getHours() * 60 + d.getMinutes();
   for (const ev of events()) if (now - ev.at > 2) mark(ev.key);
-  timer = setInterval(() => { if (sholatOn() && jadwalDate !== todayISO()) loadJadwal(); tick(); }, 15000);
+  timer = setInterval(() => { if (sholatOn()) loadJadwal(); tick(); }, 15000);
   tick();
 }
 export const testReminder = kind => kind === 'sholat'

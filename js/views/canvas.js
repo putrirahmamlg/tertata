@@ -59,7 +59,7 @@ export async function renderCanvas(root, key, title = 'Halaman') {
   let undo = [], redo = [];
   const snap = () => JSON.stringify({ ink: page.ink, stickers: page.stickers, texts: page.texts });
   const pushHist = () => { undo.push(snap()); if (undo.length > 40) undo.shift(); redo = []; };
-  let saveT; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => savePage(page).catch(e => toast('Gagal simpan: ' + e.message)), 900); };
+  let saveT; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => savePage(page).then(r => (page.created_at = r.created_at)).catch(e => toast('Gagal simpan: ' + e.message)), 900); };
   const custom = (await kv.get('stickers')) || [];
 
   topbar(esc(title), { back: true, right: `<button class="btn sm ghost" data-undo aria-label="Urungkan">↶</button><button class="btn sm ghost" data-redo aria-label="Ulangi">↷</button><button class="btn sm ghost" data-menu aria-label="Menu">⋯</button>` });

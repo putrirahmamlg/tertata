@@ -9,7 +9,7 @@ export const PUASA = { ramadhan: ['🌙', 'Ramadhan'], qadha: ['🔁', 'Qadha'],
 export const QURAN_PAGES = 604;
 
 export const settings = () => ({ khatam_days: 30, page_pos: 0, hafalan: {}, qadha_debt: 0, notif: false, ...(store.profile?.ibadah || {}) });
-export const saveSettings = patch => store.saveProfile({ ibadah: { ...settings(), ...patch } });
+export const saveSettings = patch => store.savePart('ibadah', patch);
 
 const logId = date => (store.mode === 'cloud' ? `${store.user.id}_${date}` : date);
 export const myLogs = () => store.data.ibadah_logs.filter(l => store.mode !== 'cloud' || l.owner_id === store.user.id);

@@ -24,7 +24,7 @@ export const DEFAULT_MARKS = [{ k: 'haid', n: 'Haid', i: '🌸', c: '#E05A6D' },
   { k: 'libur', n: 'Libur / cuti', i: '🌴', c: '#2F9D78' }, { k: 'sehat', n: 'Kontrol / sakit', i: '🩺', c: '#3B82F6' }];
 export const MARK_COLORS = ['#E05A6D', '#F2A33A', '#2F9D78', '#3B82F6', '#9D6BE0', '#E88AA6', '#2F8F9D', '#8A6B4E'];
 export const pset = () => ({ habits: DEFAULT_HABITS, tools: DEFAULT_TOOLS, colors: DEFAULT_COLORS, stylusOnly: false, marks: DEFAULT_MARKS, ...(store.profile?.planner || {}) });
-export const savePset = patch => store.saveProfile({ planner: { ...pset(), ...patch } });
+export const savePset = patch => store.savePart('planner', patch);
 
 const mine = () => store.data.planner_pages.filter(p => store.mode !== 'cloud' || p.owner_id === store.user.id);
 const idFor = key => (store.mode === 'cloud' ? `${store.user.id}_${key}` : key);

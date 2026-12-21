@@ -63,6 +63,11 @@ function loadSupabaseLib() {
 
 /* ---------- Store ---------- */
 const listeners = new Set();
+const PROFILE_COLS = ['name', 'theme', 'home_widgets', 'onboarded', 'ibadah', 'planner'];
+const pending = new Map(); // 'tabel:id' → simpanan terakhir yang masih berjalan
+const lastSaved = new Map(); // 'tabel:id' → waktu selesai simpan
+let profileJob = Promise.resolve(), profilePending = 0, profileAt = 0;
+const saveError = e => Object.assign(new Error(/fetch|network|load failed/i.test(e.message || '') ? 'Periksa koneksi internet' : e.message || String(e)), { saveFailed: true });
 export const store = {
   mode: 'local', sb: null, user: null,
   profile: null, household: null, partner: null,
@@ -79,8 +84,10 @@ export const store = {
         this.recovery = /type=recovery/.test(location.hash + location.search);
         const { createClient } = await loadSupabaseLib();
         this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: proxyFetch } });
-        const { data } = await this.sb.auth.getSession();
-        if (data.session) await this.enterCloud(data.session.user);
+        const { data, error: authErr } = await this.sb.auth.getSession();
+        if (!data.session && authErr?.name === 'AuthRetryableFetchError') this.loadError = true; // masih login, hanya sinyalnya putus
+        // gagal memuat (sinyal putus) tidak boleh dianggap akun kosong: tampilkan layar "coba lagi"
+        if (data.session) try { await this.enterCloud(data.session.user); } catch (e) { console.warn(e); this.loadError = true; }
         this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') location.reload(); if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
         if (this.recovery && data.session) location.hash = '#/sandi-baru';
       } catch (e) { console.warn('Cloud tidak tersedia, pakai mode lokal', e); }
@@ -112,7 +119,8 @@ export const store = {
     this.subscribe();
   },
   async refreshProfile() {
-    const { data: p } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
+    const { data: p, error } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
+    if (error) throw error;
     this.profile = p ? { ...p, theme: p.theme || {} } : null;
     this.household = null; this.partner = null;
     if (p?.household_id) {
@@ -123,8 +131,27 @@ export const store = {
     }
   },
   async loadCloud() {
-    const res = await Promise.all(TABLES.map(t => this.sb.from(t).select('*').order('created_at', { ascending: false })));
-    TABLES.forEach((t, i) => { if (!res[i].error) this.data[t] = res[i].data; });
+    const res = await Promise.all(TABLES.map(t => this._all(t)));
+    TABLES.forEach((t, i) => (this.data[t] = res[i]));
+  },
+  // server memberi maksimal 1000 baris sekali minta, jadi diambil per halaman sampai habis
+  async _all(t) {
+    const N = 1000, out = [];
+    for (let i = 0; ; i += N) {
+      const { data, error } = await this.sb.from(t).select('*').order('created_at', { ascending: false }).order('id').range(i, i + N - 1);
+      if (error) throw error;
+      out.push(...data); if (data.length < N) return out;
+    }
+  },
+  // dipanggil saat aplikasi dibuka lagi dari latar: perubahan yang terlewat selama HP tidur ikut terambil
+  async refresh() {
+    if (this.mode !== 'cloud' || this.loadError || pending.size || profilePending) return;
+    const pAt = profileAt; const { data: p } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
+    if (p && !profilePending && pAt === profileAt) this.profile = { ...p, theme: p.theme || {} };
+    const before = lastSaved.size + ':' + Math.max(0, ...lastSaved.values());
+    const res = await Promise.all(TABLES.map(t => this._all(t)));
+    if (pending.size || before !== lastSaved.size + ':' + Math.max(0, ...lastSaved.values())) return; // ada simpanan baru selagi memuat
+    TABLES.forEach((t, i) => (this.data[t] = res[i])); this.emit();
   },
   _chan: null,
   subscribe() {
@@ -133,7 +160,10 @@ export const store = {
     TABLES.forEach(t => this._chan.on('postgres_changes', { event: '*', schema: 'public', table: t }, payload => {
       const arr = this.data[t];
       if (payload.eventType === 'DELETE') this.data[t] = arr.filter(r => r.id !== payload.old.id);
-      else { const i = arr.findIndex(r => r.id === payload.new.id); i >= 0 ? (arr[i] = payload.new) : arr.unshift(payload.new);
+      else {
+        const id = payload.new?.id, key = t + ':' + id; if (!id) return;
+        if (pending.has(key) || Date.now() - (lastSaved.get(key) || 0) < 4000) return; // gema simpanan sendiri, isinya bisa lebih lama dari layar
+        const i = arr.findIndex(r => r.id === id); i >= 0 ? (arr[i] = { ...arr[i], ...payload.new }) : arr.unshift(payload.new);
         if (t === 'transactions' && payload.eventType === 'INSERT' && payload.new.owner_id !== this.user.id) window.dispatchEvent(new CustomEvent('partner-tx', { detail: payload.new })); }
       this.emit();
     }));
@@ -141,6 +171,8 @@ export const store = {
   },
 
   /* ----- API umum ----- */
+  // Data di layar berubah seketika, lalu dikirim ke server. Simpanan untuk baris yang sama antre berurutan
+  // supaya yang lama tidak menimpa yang baru. Bila gagal, perubahan dibatalkan dan error dilempar.
   async save(table, row) {
     row = { ...row };
     if (!row.id) row.id = uid();
@@ -152,23 +184,49 @@ export const store = {
         row.household_id = (table === 'goals' ? row.shared : w?.type === 'shared') ? this.profile?.household_id || null : null;
       }
       if (table === 'ibadah_logs') row.household_id = this.profile?.household_id || null;
-      const { error } = await this.sb.from(table).upsert(row);
-      if (error) throw error;
-    } else await local.put(table, row);
-    const arr = this.data[table]; const i = arr.findIndex(r => r.id === row.id);
+    }
+    const arr = this.data[table]; const i = arr.findIndex(r => r.id === row.id); const prev = i >= 0 ? arr[i] : null;
     i >= 0 ? (arr[i] = row) : arr.unshift(row);
-    this.emit(); return row;
+    this.emit();
+    const key = table + ':' + row.id;
+    const job = (pending.get(key) || Promise.resolve()).catch(() => {}).then(() => this._push(table, row));
+    pending.set(key, job);
+    try { await job; lastSaved.set(key, Date.now()); }
+    catch (e) {
+      const cur = this.data[table], j = cur.indexOf(row);
+      if (j >= 0) { prev ? (cur[j] = prev) : cur.splice(j, 1); this.emit(); }
+      throw saveError(e);
+    } finally { if (pending.get(key) === job) pending.delete(key); }
+    return row;
+  },
+  async _push(table, row) {
+    if (this.mode !== 'cloud') return local.put(table, row);
+    // data bersama milik pasangan hanya boleh diubah (update), aturan server menolak upsert atas nama orang lain
+    const q = this.sb.from(table);
+    const { error } = row.owner_id === this.user.id ? await q.upsert(row) : await q.update(row).eq('id', row.id);
+    if (error) throw error;
   },
   async remove(table, id) {
     if (this.mode === 'cloud') { const { error } = await this.sb.from(table).delete().eq('id', id); if (error) throw error; }
     else await local.del(table, id);
     this.data[table] = this.data[table].filter(r => r.id !== id); this.emit();
   },
-  async saveProfile(patch) {
-    this.profile = { ...(this.profile || {}), ...patch };
-    if (this.mode === 'cloud') { const p = this.profile; await this.sb.from('profiles').update({ name: p.name, theme: p.theme, home_widgets: p.home_widgets, onboarded: !!p.onboarded, ibadah: p.ibadah || {}, planner: p.planner || {} }).eq('id', this.user.id); }
-    else await kv.set('profile', this.profile);
+  savePart(col, part) { return this.saveProfile({ [col]: { ...(this.profile?.[col] || {}), ...part } }, { col, part }); },
+  async saveProfile(patch, merge) {
+    const prev = this.profile; const mine = this.profile = { ...(prev || {}), ...patch };
     this.emit();
+    // hanya kolom yang berubah yang dikirim, berurutan
+    // Setelan ibadah/planner (part) digabung dengan isi terbaru di server, supaya HP/tab lain yang masih
+    // memegang daftar lama tidak menghapus amalan, hafalan, atau kebiasaan yang baru ditambahkan.
+    const cols = Object.fromEntries(PROFILE_COLS.filter(k => k in patch).map(k => [k, mine[k] ?? (k === 'home_widgets' ? null : k === 'onboarded' ? false : k === 'name' ? '' : {})]));
+    profilePending++; const job = profileJob = profileJob.catch(() => {}).then(async () => {
+      if (this.mode !== 'cloud') return kv.set('profile', mine);
+      if (merge) { const { data, error } = await this.sb.from('profiles').select(merge.col).eq('id', this.user.id).maybeSingle(); if (error) throw error;
+        cols[merge.col] = { ...(data?.[merge.col] || {}), ...merge.part }; }
+      const { error } = await this.sb.from('profiles').update(cols).eq('id', this.user.id); if (error) throw error;
+    });
+    try { await job; } catch (e) { if (this.profile === mine) { this.profile = prev; this.emit(); } throw saveError(e); }
+    finally { profilePending--; profileAt = Date.now(); }
   },
 
   /* ----- foto nota ----- */

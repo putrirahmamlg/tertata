@@ -7,6 +7,7 @@ h1,h2,h3{font-family:var(--heading);margin:0;line-height:1.2;font-weight:700}
 h1{font-size:1.6rem}h2{font-size:1.2rem}h3{font-size:1rem}
 a{color:var(--accent)}
 button,input,select,textarea{font:inherit;color:inherit}
+@media (pointer:coarse){input,select,textarea{font-size:16px}} /* di bawah 16px iPhone memperbesar layar saat kolom diketuk */
 .muted{color:var(--muted)}.small{font-size:.82rem}.center{text-align:center}
 .row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}
 .stack>*+*{margin-top:12px}
@@ -64,7 +65,7 @@ body.no-nav .bottomnav{display:none}
 .progress{height:9px;border-radius:99px;background:var(--surface2);overflow:hidden}
 .progress>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .4s}
 .progress.warn>i{background:#E8A93A}.progress.over>i{background:var(--expense)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2>*{min-width:0}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;text-decoration:none;color:var(--text);display:block}
 .tile .ico{margin-bottom:8px}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}

@@ -26,7 +26,7 @@ export function renderScan(root) {
 
   async function process(file) {
     const stage = root.querySelector('#stage');
-    const dataUrl = await compressImage(file);
+    let dataUrl; try { dataUrl = await compressImage(file); } catch { return toast('Foto tidak bisa dibaca. Coba foto ulang atau pilih JPG/PNG.'); }
     stage.innerHTML = `<img class="preview" src="${dataUrl}" alt="Nota"/><div class="card center" style="margin-top:12px"><div class="loader"></div>
       <b id="st">${ai ? 'AI sedang membaca notamu…' : 'Menyiapkan mesin OCR…'}</b><p class="small muted" id="sub">${ai ? 'Biasanya 3–6 detik' : 'Pertama kali butuh internet untuk mengunduh data bahasa'}</p></div>`;
     const st = stage.querySelector('#st'), sub = stage.querySelector('#sub');

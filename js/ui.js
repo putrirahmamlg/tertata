@@ -25,7 +25,7 @@ export function toast(msg) { const t = document.getElementById('toast'); t.textC
 export function sheet(html, onMount) {
   const root = document.getElementById('sheet-root');
   root.innerHTML = `<div class="sheet-bg"></div><div class="sheet"><div class="grab"></div>${html}</div>`;
-  const close = () => (root.innerHTML = '');
+  const close = () => { root.innerHTML = ''; window.dispatchEvent(new Event('sheet-closed')); };
   root.querySelector('.sheet-bg').onclick = close;
   const el = root.querySelector('.sheet');
   onMount?.(el, close);

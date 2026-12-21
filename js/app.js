@@ -1,6 +1,6 @@
 import { store, kv } from './store.js';
 import { applyTheme } from './themes.js';
-import { toast, rp, esc } from './ui.js';
+import { toast, rp, esc, todayISO } from './ui.js';
 import { renderOnboarding } from './views/onboarding.js';
 import { renderHome } from './views/home.js';
 import { renderFinance, renderBudget, renderGoals, renderTxDetail, renderWallets, renderRecurring } from './views/finance.js';
@@ -26,6 +26,8 @@ const routes = {
 const view = () => document.getElementById('view');
 
 async function route(keepScroll = false) {
+  if (store.loadError) { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = '';
+    view().innerHTML = `<div class="empty" style="padding-top:30vh"><div class="e">📶</div><p>Belum bisa memuat datamu. Periksa internet, lalu coba lagi.<br>Catatanmu tetap aman di akun.</p><button class="btn" onclick="location.reload()">Coba lagi</button></div>`; return; }
   const y = window.scrollY;
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'beranda').split('/');
   document.getElementById('sheet-root').innerHTML = '';
@@ -42,8 +44,25 @@ async function route(keepScroll = false) {
 }
 export const rerender = () => route();
 
-let rerenderT;
-store.on(() => { applyTheme(store.profile?.theme); clearTimeout(rerenderT); rerenderT = setTimeout(() => { if (!document.querySelector('.sheet') && !/^#\/(scan|planner\/kanvas|ibadah\/dzikir|quran\/)/.test(location.hash) && !document.activeElement?.matches('input,textarea')) route(true); }, 60); });
+let rerenderT, waiting = false;
+const LIVE = /^#\/(scan|planner\/kanvas|ibadah\/dzikir|quran\/)/; // halaman yang memperbarui dirinya sendiri
+const refreshView = (ms = 60) => { clearTimeout(rerenderT); rerenderT = setTimeout(() => {
+  if (LIVE.test(location.hash)) return;
+  // jangan ganggu orang yang sedang mengisi formulir: tampilan diperbarui begitu formulir ditutup / kolom ditinggalkan
+  if (document.querySelector('.sheet') || document.activeElement?.matches('input:not([type=checkbox]):not([type=range]),textarea,select')) { waiting = true; return; }
+  waiting = false; route(true); }, ms); };
+store.on(() => { applyTheme(store.profile?.theme); refreshView(); });
+window.addEventListener('sheet-closed', () => { if (waiting) refreshView(); });
+document.addEventListener('focusout', () => { if (waiting) refreshView(250); });
+// simpanan yang gagal selalu diberitahukan
+window.addEventListener('unhandledrejection', e => { if (e.reason?.saveFailed) toast('⚠️ Belum tersimpan. ' + e.reason.message); });
+// kembali dari latar belakang: ambil perubahan yang terlewat, dan segarkan layar bila hari sudah berganti
+let hiddenAt = 0, day = todayISO();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (day !== todayISO()) { day = todayISO(); refreshView(); }
+  if (hiddenAt && Date.now() - hiddenAt > 60000 && store.profile?.onboarded) store.refresh().catch(() => {});
+});
 
 window.addEventListener('partner-tx', e => {
   const t = e.detail; if (t.type?.startsWith('transfer')) return; toast(`💑 ${store.partner?.name || 'Pasangan'} mencatat ${t.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${rp(t.amount)}${t.merchant ? ' di ' + t.merchant : ''}`);
@@ -53,7 +72,7 @@ window.addEventListener('hashchange', () => route());
 (async function boot() {
   try { await store.init(); } catch (e) { console.error(e); }
   applyTheme(store.profile?.theme);
-  route();
+  route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
   startRecurring();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

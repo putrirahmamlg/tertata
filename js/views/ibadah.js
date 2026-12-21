@@ -90,8 +90,11 @@ function editSunnah() {
     el.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; el.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sync(); list.splice(+b.dataset.del, 1); draw(el, close); });
     el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { sync(); const i = +b.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(el, close); });
-    el.querySelector('#sa').onclick = () => { sync(); const n = el.querySelector('#sn').value.trim(); if (!n) return el.querySelector('#sn').focus(); list.push({ k: newKey('s_'), l: `${icon} ${n}` }); draw(el, close); };
-    el.querySelector('#ok').onclick = async () => { sync(); close(); await saveSettings({ sunnah_list: list }); toast('Amalan sunnah disimpan 🤍'); };
+    const add = () => { const n = el.querySelector('#sn').value.trim(); if (n) list.push({ k: newKey('s_'), l: `${icon} ${n}` }); return n; };
+    el.querySelector('#sa').onclick = () => { sync(); if (!add()) return el.querySelector('#sn').focus(); draw(el, close); toast('Ditambahkan. Ketuk Simpan kalau sudah selesai'); };
+    el.querySelector('#sn').onkeydown = e => { if (e.key === 'Enter') el.querySelector('#sa').click(); };
+    el.querySelector('#ok').onclick = async () => { sync(); add(); close(); // nama yang sudah diketik tapi belum ditekan ＋ ikut tersimpan
+      await saveSettings({ sunnah_list: list }); toast('Amalan sunnah disimpan 🤍'); };
     el.querySelector('#rs').onclick = async () => { close(); await saveSettings({ sunnah_list: null }); toast('Kembali ke daftar bawaan'); };
   };
   sheet('', draw);
@@ -144,12 +147,12 @@ function renderTilawah(root) {
       <div class="row between" style="align-items:flex-end;margin-top:10px">${week.map(({ d, log: l }) => `<div class="center" style="flex:1"><div style="height:50px;display:flex;align-items:flex-end;justify-content:center"><div style="width:55%;max-width:20px;height:${Math.max(3, Math.min(50, (l.tilawah || 0) * 2.5))}px;border-radius:5px;background:var(--accent);opacity:${l.tilawah ? 1 : .15}"></div></div><div class="small muted">${HARI3[d.getDay()]}</div></div>`).join('')}</div></div>
     <div class="card"><b>🎯 Target khatam</b><div class="chips" style="margin-top:10px">${[[30, '1 bulan'], [60, '2 bulan'], [90, '3 bulan'], [10, '10 hari (Ramadhan)']].map(([d, l]) => `<button class="chip ${s.khatam_days === d ? 'on' : ''}" data-kd="${d}">${l}</button>`).join('')}</div></div>`;
   const setPos = async (newPos, added) => {
-    newPos = Math.max(0, Math.min(QURAN_PAGES, newPos)); const l = getLog(); l.tilawah = Math.max(0, (+l.tilawah || 0) + added); await saveLog(l);
-    if (newPos >= QURAN_PAGES) { await saveSettings({ page_pos: 0, khatam_count: (s.khatam_count || 0) + 1, khatam_start: todayISO() }); toast('🎉 Alhamdulillah, khatam! Semoga berkah'); }
-    else await saveSettings({ page_pos: newPos, khatam_start: s.khatam_start || todayISO() });
+    const s = settings(); added = Math.min(added, Math.max(0, QURAN_PAGES - (s.page_pos || 0))); newPos = Math.max(0, Math.min(QURAN_PAGES, newPos)); const l = getLog(); l.tilawah = Math.max(0, (+l.tilawah || 0) + added); const job = saveLog(l); // posisi disimpan bersamaan supaya ketukan cepat tidak memakai posisi lama
+    if (newPos >= QURAN_PAGES) { await Promise.all([job, saveSettings({ page_pos: 0, khatam_count: (s.khatam_count || 0) + 1, khatam_start: todayISO() })]); toast('🎉 Alhamdulillah, khatam! Semoga berkah'); }
+    else await Promise.all([job, saveSettings({ page_pos: newPos, khatam_start: s.khatam_start || todayISO() })]);
   };
-  root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => setPos(pos + +b.dataset.add, +b.dataset.add));
-  root.querySelector('[data-set]').onclick = () => { const v = +root.querySelector('#pg').value; if (!v || v > QURAN_PAGES) return toast('Halaman 1–604'); setPos(v, Math.max(0, v - pos)); };
+  root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => setPos((settings().page_pos || 0) + +b.dataset.add, +b.dataset.add));
+  root.querySelector('[data-set]').onclick = () => { const v = +root.querySelector('#pg').value; if (!v || v > QURAN_PAGES) return toast('Halaman 1–604'); setPos(v, Math.max(0, v - (settings().page_pos || 0))); };
   root.querySelectorAll('[data-kd]').forEach(b => b.onclick = () => saveSettings({ khatam_days: +b.dataset.kd, khatam_start: todayISO() }));
 }
 
@@ -174,14 +177,14 @@ async function renderPuasa(root) {
     <div class="card"><div class="row"><div class="ico">🔁</div><div class="grow"><b>Hutang puasa (qadha)</b><div class="small muted">Berkurang otomatis setiap mencatat puasa qadha</div></div>
       <button class="btn sm ghost" data-q="-1">−</button><b style="min-width:28px;text-align:center">${s.qadha_debt || 0}</b><button class="btn sm ghost" data-q="1">＋</button></div></div>`;
   root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { pMonth = shiftMonth(pMonth, +b.dataset.m); renderPuasa(root); });
-  root.querySelectorAll('[data-q]').forEach(b => b.onclick = () => saveSettings({ qadha_debt: Math.max(0, (s.qadha_debt || 0) + +b.dataset.q) }));
+  root.querySelectorAll('[data-q]').forEach(b => b.onclick = () => saveSettings({ qadha_debt: Math.max(0, (settings().qadha_debt || 0) + +b.dataset.q) }));
   root.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
     const d = b.dataset.d; const cur = getLog(d).puasa;
     sheet(`<h2>Puasa · ${fmtDate(d)}</h2><div class="list" style="margin-top:8px">${Object.entries(PUASA).map(([k, [i, l]]) => `<div class="item" data-p="${k}"><div class="ico">${i}</div><b class="grow">${l}</b>${cur === k ? '✓' : ''}</div>`).join('')}
       ${cur ? `<div class="item" data-p=""><div class="ico">↩️</div><b class="grow">Hapus</b></div>` : ''}</div>`, (el, close) => el.querySelectorAll('[data-p]').forEach(r => r.onclick = async () => {
       close(); const l = getLog(d); const nv = r.dataset.p || null;
-      const debt = (s.qadha_debt || 0) - (nv === 'qadha' && cur !== 'qadha' ? 1 : 0) + (cur === 'qadha' && nv !== 'qadha' ? 1 : 0);
-      l.puasa = nv; await saveLog(l); if (debt !== (s.qadha_debt || 0)) await saveSettings({ qadha_debt: Math.max(0, debt) });
+      const owed = settings().qadha_debt || 0; const debt = owed - (nv === 'qadha' && cur !== 'qadha' ? 1 : 0) + (cur === 'qadha' && nv !== 'qadha' ? 1 : 0);
+      l.puasa = nv; await saveLog(l); if (debt !== owed) await saveSettings({ qadha_debt: Math.max(0, debt) });
     }));
   });
   // info Ayyamul Bidh dari kalender hijriah
@@ -298,6 +301,6 @@ function renderHafalan(root) {
   root.querySelectorAll('[data-h]').forEach(r => r.onclick = () => { const i = r.dataset.h;
     sheet(`<h2>${i}. ${SURAH[i - 1]}</h2><div class="list" style="margin-top:8px">${Object.entries(ST).map(([k, [ic, l]]) => `<div class="item" data-v="${k}"><div class="ico">${ic}</div><b class="grow">${l}</b>${h[i] === k ? '✓' : ''}</div>`).join('')}
       ${h[i] ? `<div class="item" data-v=""><div class="ico">↩️</div><b class="grow">Hapus status</b></div>` : ''}</div>`, (el, close) => el.querySelectorAll('[data-v]').forEach(x => x.onclick = async () => {
-      close(); const nh = { ...h }; x.dataset.v ? (nh[i] = x.dataset.v) : delete nh[i]; await saveSettings({ hafalan: nh }); }));
+      close(); const nh = { ...settings().hafalan }; x.dataset.v ? (nh[i] = x.dataset.v) : delete nh[i]; await saveSettings({ hafalan: nh }); }));
   });
 }

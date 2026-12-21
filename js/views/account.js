@@ -13,9 +13,9 @@ export async function renderAccount(root) {
   topbar('Akun', { back: true });
   if (!store.cloudReady) return needCloud(root, 'Akun');
   if (store.mode === 'cloud') {
-    const localTx = (await local.all('transactions')).length;
+    const localTx = (await Promise.all(['transactions', 'goals', 'ibadah_logs', 'planner_pages'].map(t => local.all(t)))).reduce((a, x) => a + x.length, 0);
     root.innerHTML = `<div class="card"><p class="small muted">Masuk sebagai</p><h2>${esc(store.user.email)}</h2><p class="small muted">Data tersinkron otomatis ke semua perangkat yang login dengan akun ini.</p></div>
-      ${localTx ? `<div class="card tint"><b>📦 Ada ${localTx} transaksi dari mode lokal</b><p class="small muted">Pindahkan ke akunmu supaya ikut tersinkron.</p><button class="btn sm" data-import>Pindahkan sekarang</button></div>` : ''}
+      ${localTx ? `<div class="card tint"><b>📦 Ada ${localTx} catatan dari mode tanpa akun</b><p class="small muted">Pindahkan ke akunmu supaya ikut tersinkron.</p><button class="btn sm" data-import>Pindahkan sekarang</button></div>` : ''}
       <a class="btn ghost block" style="margin-top:14px" href="#/sandi-baru">🔑 Ganti kata sandi</a>
       <button class="btn line block" style="margin-top:10px" data-out>Keluar</button>`;
     root.querySelector('[data-out]').onclick = async () => { if (await confirmSheet('Keluar dari akun?', 'Keluar')) { await store.sb.auth.signOut(); location.hash = ''; location.reload(); } };
@@ -82,6 +82,14 @@ async function importLocal(btn) {
       await local.del('transactions', t.id);
     }
     for (const g of lg) { await store.save('goals', { ...g, shared: false }); await local.del('goals', g.id); }
+    // ibadah & planner: hari yang sudah punya catatan di akun tidak ditimpa
+    for (const t of ['ibadah_logs', 'planner_pages']) for (const x of await local.all(t)) {
+      const id = `${store.user.id}_${t === 'ibadah_logs' ? x.date : x.key}`;
+      if (store.data[t].some(r => r.id === id)) continue;
+      const row = { ...x, id, owner_id: undefined, household_id: undefined }; if (t === 'planner_pages') delete row.household_id;
+      if (row.meta?.photo?.startsWith('local:')) { const r = await local.get('receipts', row.meta.photo.slice(6)); row.meta = { ...row.meta, photo: r ? await store.saveReceipt(r.dataUrl) : null }; }
+      await store.save(t, row); await local.del(t, x.id);
+    }
     toast('Data berhasil dipindahkan 🎉'); location.reload();
   } catch (e) { toast('Gagal: ' + e.message); btn.disabled = false; btn.textContent = 'Coba lagi'; }
 }

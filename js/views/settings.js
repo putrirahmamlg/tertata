@@ -32,7 +32,7 @@ export function renderSettings(root) {
   root.querySelector('[data-csv]').onclick = exportCSV;
   root.querySelector('[data-reset]')?.addEventListener('click', async () => {
     if (!(await confirmSheet('Hapus semua data di HP ini? Tidak bisa dibatalkan.'))) return;
-    for (const t of ['wallets', 'categories', 'transactions', 'goals', 'receipts', 'kv']) await local.clear(t);
+    for (const t of ['wallets', 'categories', 'transactions', 'goals', 'ibadah_logs', 'planner_pages', 'receipts', 'kv']) await local.clear(t);
     location.hash = ''; location.reload();
   });
 }

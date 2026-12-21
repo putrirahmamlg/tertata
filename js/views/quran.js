@@ -168,7 +168,7 @@ function playCur() {
   const nx = queue[qi + 1]; if (nx) { const pre = new Audio(); pre.preload = 'auto'; pre.src = audioUrl(nx.n); }
 }
 export function stopAudio() {
-  if (audio) { audio.pause(); audio.src = ''; audio = null; }
+  if (audio) { audio.onerror = audio.onended = audio.onpause = null; audio.pause(); audio.removeAttribute('src'); audio = null; }
   document.querySelectorAll('.qayah.playing').forEach(e => e.classList.remove('playing'));
   const pl = document.getElementById('qplayer'); if (pl) pl.hidden = true;
 }

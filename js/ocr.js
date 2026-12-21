@@ -85,12 +85,12 @@ export function parseReceipt(text) {
 const BRANDS = /\b(indomaret|alfamart|alfamidi|superindo|hypermart|transmart|lawson|family ?mart|circle ?k|pertamina|shell|kimia farma|guardian|watsons|starbucks|kopi kenangan|janji jiwa|mcdonald'?s|kfc|hokben|gramedia|matahari)\b/i;
 const CAT_RULES = [
   ['Belanja Harian', /indomaret|alfamart|alfamidi|superindo|hypermart|transmart|giant|lotte|hero|super ?market|minimarket|toko|grosir|sembako|lawson|family ?mart|circle ?k/i],
-  ['Makan & Minum', /resto|restoran|rumah makan|warung|cafe|kafe|coffee|kopi|bakso|mie|ayam|sate|pizza|burger|kfc|mcd|mcdonald|starbucks|janji jiwa|kenangan|chatime|hokben|solaria|bakery|roti|martabak|nasi|food|eat|teh|boba|richeese|wingstop|gacoan/i],
-  ['Transportasi', /pertamina|shell|spbu|bp ?akr|vivo|gojek|grab|maxim|parkir|tol|e-?toll|krl|mrt|transjakarta|kai|bensin|pertalite|pertamax/i],
-  ['Kesehatan', /apotek|apotik|kimia farma|k-24|century|guardian|watsons|klinik|rumah sakit|rs |dokter|lab/i],
+  ['Makan & Minum', /resto|restoran|rumah makan|warung|cafe|kafe|coffee|kopi|bakso|mie|ayam|sate|pizza|burger|kfc|mcd|mcdonald|starbucks|janji jiwa|kenangan|chatime|hokben|solaria|bakery|roti|martabak|nasi|food|\beat|\bteh\b|boba|richeese|wingstop|gacoan/i],
+  ['Transportasi', /pertamina|shell|spbu|bp ?akr|vivo|gojek|grab|maxim|parkir|\btol\b|e-?toll|krl|mrt|transjakarta|\bkai\b|bensin|pertalite|pertamax/i],
+  ['Kesehatan', /apotek|apotik|kimia farma|k-24|century|guardian|watsons|klinik|rumah sakit|rs |dokter|\blab/i],
   ['Tagihan', /pln|token|listrik|pdam|telkom|indihome|pulsa|internet|bpjs|wifi/i],
   ['Fashion & Diri', /fashion|uniqlo|h&m|zara|matahari|sepatu|baju|salon|barber|kosmetik|sociolla|skincare/i],
-  ['Pendidikan & Anak', /gramedia|buku|sekolah|kursus|les|toys|mainan|baby|bayi|susu formula/i],
+  ['Pendidikan & Anak', /gramedia|buku|sekolah|kursus|\bles\b|toys|mainan|baby|bayi|susu formula/i],
   ['Hiburan', /cinema|xxi|cgv|bioskop|netflix|spotify|game|karaoke|timezone/i],
 ];
 export function guessCategory(text) { for (const [n, re] of CAT_RULES) if (re.test(text)) return n; return null; }

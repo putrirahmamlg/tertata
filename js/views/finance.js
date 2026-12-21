@@ -2,7 +2,7 @@ import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
 import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
 import { uid } from '../store.js';
-import { rules as recurringRules, RFREQ, describeRule } from '../recurring.js';
+import { rules as recurringRules, RFREQ, describeRule, skipRecurring } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
 import { openShareRecap } from '../share-recap.js';
@@ -12,7 +12,7 @@ import { openVoiceEntry } from '../voice.js';
 const fState = { month: null, wallet: 'all', tab: 'tx', cat: null };
 const curMonth = () => fState.month || thisMonth();
 // setiap kali halaman Keuangan dibuka, kembali ke periode yang sedang berjalan
-window.addEventListener('hashchange', () => { if (/^#\/keuangan\/?$/.test(location.hash)) fState.month = null; });
+window.addEventListener('hashchange', () => { if (/^#\/keuangan\/?$/.test(location.hash)) { fState.month = null; fState.cat = null; } });
 
 export function txRow(t) {
   if (isTransfer(t)) { const w = walletById(t.wallet_id), peer = walletById(t.items?.transfer?.peer); const out = t.type === 'transfer_out';
@@ -38,7 +38,7 @@ export function groupedList(list) {
 
 export function renderFinance(root) {
   topbar('Keuangan', { right: `<a class="btn sm ghost" href="#/dompet">👛 Dompet</a>` });
-  const month = curMonth();
+  const month = curMonth(); if (fState.wallet !== 'all' && !walletById(fState.wallet)) fState.wallet = 'all'; // dompetnya sudah dihapus
   const s = summary(month, fState.wallet);
   const cats = byCategory(month, fState.wallet);
   const notStarted = periodRange(month)[0] > todayISO();
@@ -64,7 +64,7 @@ export function renderFinance(root) {
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
-  if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.category_id === fState.cat) : s.list;
+  if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.type === 'expense' && String(t.category_id) === fState.cat) : s.list;
     tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}${notStarted && !list.length ? '' : `<div class="card">${groupedList(list)}</div>`}`; }
   else {
     const today = todayISO(); const [pa, pb] = periodRange(month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
@@ -127,7 +127,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
     el.innerHTML = `<div class="grab"></div><h2>${pre.id ? 'Ubah' : pre.receipt_data || pre.receipt_path ? 'Cek hasil scan' : 'Catat transaksi'}</h2>
       ${pre._source ? `<p class="small muted" style="margin:4px 0 0">${pre._source}</p>` : ''}
       <div class="seg" style="margin-top:12px"><button data-ty="expense" class="${t.type === 'expense' ? 'on' : ''}">Pengeluaran</button><button data-ty="income" class="${t.type === 'income' ? 'on' : ''}">Pemasukan</button></div>
-      <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${t.amount || ''}" placeholder="0" />
+      <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${Math.round(t.amount) || ''}" placeholder="0" />
       <div class="chips" style="margin-top:8px">${[5000, 10000, 20000, 50000, 100000].map(v => `<button class="chip" data-q="${v}">+${v / 1000}rb</button>`).join('')}</div>
       <label class="f">Kategori</label><div class="chips wrap" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === t.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
       <label class="f">${t.type === 'income' ? 'Sumber' : 'Toko / keterangan'}</label><input class="input" id="mer" value="${esc(t.merchant || '')}" placeholder="${t.type === 'income' ? 'mis. Gaji Desember' : 'mis. Indomaret'}" />
@@ -138,7 +138,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
       ${t.receipt_data ? `<img class="receipt-thumb" src="${t.receipt_data}" alt="Foto nota" style="max-height:160px;object-fit:cover" />` : ''}
       <button class="btn block" id="save" style="margin-top:18px">Simpan</button>`;
     const amt = el.querySelector('#amt'); moneyInput(amt);
-    const sync = () => { t.amount = parseRp(amt.value); t.merchant = el.querySelector('#mer').value.trim(); t.date = el.querySelector('#dt').value; t.wallet_id = el.querySelector('#wl').value; t.note = el.querySelector('#nt').value.trim(); };
+    const sync = () => { t.amount = parseRp(amt.value); t.merchant = el.querySelector('#mer').value.trim(); t.date = el.querySelector('#dt').value || todayISO(); t.wallet_id = el.querySelector('#wl').value; t.note = el.querySelector('#nt').value.trim(); };
     el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { sync(); t.type = b.dataset.ty; draw(el, close); });
     el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); t.category_id = b.dataset.c; t._picked = true; draw(el, close); });
     el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { amt.value = String(parseRp(amt.value) + +b.dataset.q); amt.dispatchEvent(new Event('input')); });
@@ -151,6 +151,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
         const { receipt_data, _source, _picked, ...row } = t;
         if (receipt_data) row.receipt_path = await store.saveReceipt(receipt_data);
         const saved = await store.save('transactions', row);
+        if (pre.id && pre.items?.recurring && row.date !== pre.date) skipRecurring(pre).catch(() => {});
         close(); toast(t.type === 'income' ? 'Pemasukan tercatat 💚' : 'Pengeluaran tercatat ✅');
         checkBudget(saved); onSaved?.(saved);
       } catch (e) { console.error(e); toast('Gagal menyimpan: ' + (e.message || e)); btn.disabled = false; btn.textContent = 'Simpan'; }
@@ -198,7 +199,7 @@ export async function renderTxDetail(root, id) {
     const url = await store.receiptUrl(t.receipt_path);
     root.querySelector('#rc').innerHTML = url ? `<div class="card"><h3>Foto nota</h3><a href="${url}" target="_blank"><img class="receipt-thumb" src="${url}" alt="Foto nota"/></a></div>` : ''; }
   root.querySelector('[data-edit]')?.addEventListener('click', () => openTxForm({ ...t }));
-  root.querySelector('[data-del]')?.addEventListener('click', async () => { if (await confirmSheet('Hapus transaksi ini?')) { await store.remove('transactions', t.id); history.back(); toast('Transaksi dihapus'); } });
+  root.querySelector('[data-del]')?.addEventListener('click', async () => { if (await confirmSheet('Hapus transaksi ini?')) { if (t.items?.recurring) await skipRecurring(t); await store.remove('transactions', t.id); history.back(); toast('Transaksi dihapus'); } });
 }
 
 /* ---------- Budget ---------- */
@@ -219,6 +220,7 @@ export function renderBudget(root) {
   root.querySelector('[data-new]').onclick = () => editCategory({ type: 'expense', icon: '✨', color: '#9D8DF1', budget: 0, sort: 99 });
 }
 function editCategory(c) {
+  c = { ...c };
   const ICONS = ['🍜', '☕', '🛒', '🛵', '⛽', '💡', '📱', '💊', '👗', '💄', '🎬', '🎒', '👶', '🐱', '🏠', '🎁', '✈️', '🤲', '📦', '✨'];
   sheet(`<h2>${c.id ? 'Ubah kategori' : 'Kategori baru'}</h2>
     <label class="f">Nama</label><input class="input" id="n" value="${esc(c.name || '')}" />
@@ -230,7 +232,7 @@ function editCategory(c) {
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { c.icon = b.dataset.i; el.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('on', x === b)); });
     el.querySelector('#s').onclick = async () => { const name = el.querySelector('#n').value.trim(); if (!name) return;
       await store.save('categories', { ...c, name, budget: parseRp(el.querySelector('#b').value) }); close(); toast('Kategori disimpan'); };
-    el.querySelector('#d')?.addEventListener('click', async () => { await store.remove('categories', c.id); close(); toast('Kategori dihapus'); });
+    el.querySelector('#d')?.addEventListener('click', async () => { close(); if (!(await confirmSheet('Hapus kategori ini? Transaksinya tetap ada dan masuk ke Lainnya.'))) return; await store.remove('categories', c.id); toast('Kategori dihapus'); });
   });
 }
 
@@ -254,13 +256,13 @@ function goalSheet(g) {
   sheet(`<h2>${g.icon} ${esc(g.name)}</h2><p class="muted">${rp(g.saved)} dari ${rp(g.target)}</p>
     <label class="f">Tambah / kurangi setoran (Rp)</label><input class="input big" id="a" inputmode="numeric" placeholder="0" />
     <div class="grid2" style="margin-top:12px"><button class="btn" data-plus>＋ Setor</button><button class="btn ghost" data-min>− Ambil</button></div>
-    <div class="grid2" style="margin-top:8px"><button class="btn line" data-edit>Ubah</button><button class="btn line" data-del>Hapus</button></div>`, (el, close) => {
+    <div class="grid2" style="margin-top:8px"><button class="btn line" data-edit>Ubah</button>${store.mode !== 'cloud' || g.owner_id === store.user.id ? '<button class="btn line" data-del>Hapus</button>' : ''}</div>`, (el, close) => {
     moneyInput(el.querySelector('#a'));
-    const upd = async sign => { const v = parseRp(el.querySelector('#a').value); if (!v) return; await store.save('goals', { ...g, saved: Math.max(0, +g.saved + sign * v) }); close();
+    const upd = async sign => { const v = parseRp(el.querySelector('#a').value); if (!v) return; const now = store.data.goals.find(x => x.id === g.id) || g; const s = store.save('goals', { ...now, saved: Math.max(0, +now.saved + sign * v) }); close(); await s;
       toast(sign > 0 ? 'Setoran tercatat 🎉' : 'Saldo target dikurangi'); };
     el.querySelector('[data-plus]').onclick = () => upd(1); el.querySelector('[data-min]').onclick = () => upd(-1);
     el.querySelector('[data-edit]').onclick = () => { close(); editGoal({ ...g }); };
-    el.querySelector('[data-del]').onclick = async () => { close(); if (await confirmSheet('Hapus target ini?')) await store.remove('goals', g.id); };
+    el.querySelector('[data-del]')?.addEventListener('click', async () => { close(); if (await confirmSheet('Hapus target ini?')) await store.remove('goals', g.id); });
   });
 }
 function editGoal(g) {
@@ -295,6 +297,7 @@ export function renderWallets(root) {
   root.querySelector('[data-transfer]')?.addEventListener('click', () => openTransferForm());
 }
 function editWallet(w) {
+  w = { ...w };
   const IC = ['👛', '💳', '🏦', '📱', '💵', '🪙', '🏪'];
   const canEdit = store.mode !== 'cloud' || w.owner_id === store.user?.id || !w.id;
   sheet(`<h2>${w.id ? 'Ubah dompet' : 'Dompet baru'}</h2>
