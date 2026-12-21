@@ -1,3 +1,4 @@
+import { ic } from '../icons.js';
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
 import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
@@ -37,7 +38,7 @@ export function groupedList(list) {
 }
 
 export function renderFinance(root) {
-  topbar('Keuangan', { right: `<a class="btn sm ghost" href="#/dompet">👛 Dompet</a>` });
+  topbar('Keuangan', { right: `<a class="btn sm ghost" href="#/dompet">${ic('wallet', 18)} Dompet</a>` });
   const month = curMonth();
   const s = summary(month, fState.wallet);
   const cats = byCategory(month, fState.wallet);
@@ -51,16 +52,16 @@ export function renderFinance(root) {
       ${wallets.map(w => `<button class="chip ${fState.wallet === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div>` : ''}
     <div class="hero"><div class="sub">Sisa bulan ini</div><div class="big">${rp(s.net)}</div>
       <div class="stats"><div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
-      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</a></div>
+      <a href="#/dompet" class="sub" style="display:flex;align-items:center;gap:6px;margin-top:12px;color:inherit;text-decoration:none">${ic('wallet', 16)}<span>Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</span></a></div>
     <div class="grid2" style="margin-top:12px">
-      <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
-    <button class="btn line block" data-voice style="margin-top:8px">🎙 Catat pakai suara</button>
+      <button class="btn" data-add>${ic('plus', 18)} Catat manual</button><a class="btn ghost" href="#/scan">${ic('camera', 18)} Scan nota</a></div>
+    <button class="btn line block" data-voice style="margin-top:8px">${ic('mic', 18)} Catat pakai suara</button>
     <div class="grid2" style="margin-top:12px">
-      <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
-      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
-      <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
-      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
-    <button class="btn line block" data-recap style="margin-top:12px">📤 Kirim rekap ke WhatsApp</button>
+      <a class="tile" href="#/budget"><div class="ico">${ic('target')}</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
+      <a class="tile" href="#/target"><div class="ico">${ic('piggy')}</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
+      <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">${ic('transfer')}</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
+      <a class="tile" href="#/rutin"><div class="ico">${ic('repeat')}</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
+    <button class="btn line block" data-recap style="margin-top:12px">${ic('send', 18)} Kirim rekap ke WhatsApp</button>
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');

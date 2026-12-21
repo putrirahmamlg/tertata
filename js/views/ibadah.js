@@ -1,3 +1,4 @@
+import { ic } from '../icons.js';
 import { store } from '../store.js';
 import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, monthLabel, haptic } from '../ui.js';
 import { SHOLAT, STATUS, SUNNAH, PUASA, QURAN_PAGES, SURAH, DZIKIR, settings, saveSettings, getLog, saveLog, myLogs, partnerLog,
@@ -14,14 +15,14 @@ export function renderIbadah(root, sub) {
 }
 
 async function renderMain(root) {
-  topbar('Ibadah', { right: `<a class="btn sm ghost" href="#/ibadah/lokasi">📍</a>` });
+  topbar('Ibadah', { right: `<a class="btn sm ghost" href="#/ibadah/lokasi" aria-label="Lokasi">${ic('pin')}</a>` });
   const s = settings(); const log = getLog(); const done = sholatDone(log); const st = streak();
   const sedekah = myCategories('expense').find(c => /sedekah/i.test(c.name));
   const sedekahBulan = sedekah ? txOf({ month: thisMonth() }).filter(t => t.category_id === sedekah.id).reduce((a, t) => a + +t.amount, 0) : 0;
   const pl = partnerLog();
   const week = lastDays(7);
   root.innerHTML = `
-    <div class="hero" id="jadwal"><div class="sub">${s.loc ? '📍 ' + esc(s.loc.label || s.loc.city) : 'Jadwal sholat'}</div>
+    <div class="hero" id="jadwal"><div class="sub">${s.loc ? ic('pin', 14) + ' ' + esc(s.loc.label || s.loc.city) : 'Jadwal sholat'}</div>
       ${s.loc ? `<div class="loader" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></div>` : `<div class="big" style="font-size:1.3rem">Atur lokasimu dulu</div>
         <p class="sub">Supaya jadwal sholat sesuai kotamu (standar Kemenag RI).</p><a class="btn sm" style="background:#fff;color:#333" href="#/ibadah/lokasi">Atur lokasi</a>`}</div>
     <div class="section-title"><h2>Sholat hari ini</h2><span class="small muted">${done}/5 · 🔥 ${st} hari</span></div>
@@ -42,16 +43,16 @@ async function renderMain(root) {
     ${store.household && store.partner ? `<div class="card tint" style="margin-top:12px"><div class="row"><div style="font-size:1.6rem">💑</div><div class="grow"><b>${esc(store.partner.name || 'Pasangan')} hari ini</b>
       <div class="small muted">${pl ? `Sholat ${sholatDone(pl)}/5${pl.tilawah ? ` · tilawah ${pl.tilawah} hlm` : ''}${pl.puasa ? ' · puasa' : ''}` : 'Belum ada catatan'}</div></div>
       <button class="btn sm" data-nudge>Ingatkan</button></div></div>` : ''}
-    <a class="card row" href="#/quran" style="margin-top:22px;text-decoration:none;color:inherit"><div class="ico">📖</div><div class="grow"><b>Baca Al-Qur'an</b>
+    <a class="card row" href="#/quran" style="margin-top:22px;text-decoration:none;color:inherit"><div class="ico">${ic('book')}</div><div class="grow"><b>Baca Al-Qur'an</b>
       <div class="small muted">${s.quran_mark ? `Lanjutkan ${SURAH[s.quran_mark.s - 1]} : ${s.quran_mark.a}` : 'Mushaf, terjemah Kemenag & murottal'}</div></div><span class="btn sm">${s.quran_mark ? 'Lanjut' : 'Buka'}</span></a>
     <div class="section-title"><h2>Lainnya</h2></div>
     <div class="grid2">
-      <a class="tile" href="#/ibadah/tilawah"><div class="ico">📖</div><b>Tilawah</b><div class="small muted">Hal. ${s.page_pos}/${QURAN_PAGES} · hari ini ${log.tilawah || 0} hlm</div></a>
-      <a class="tile" href="#/ibadah/puasa"><div class="ico">🌙</div><b>Puasa</b><div class="small muted">${log.puasa ? 'Hari ini: ' + PUASA[log.puasa][1] : s.qadha_debt ? `Hutang qadha ${s.qadha_debt} hari` : 'Catat puasamu'}</div></a>
-      <a class="tile" href="#/ibadah/dzikir"><div class="ico">📿</div><b>Dzikir</b><div class="small muted">${Object.values(log.dzikir || {}).reduce((a, b) => a + b, 0)} hitungan hari ini</div></a>
-      <a class="tile" href="#/ibadah/hafalan"><div class="ico">🧠</div><b>Hafalan</b><div class="small muted">${Object.values(s.hafalan).filter(v => v === 'hafal').length} surat hafal</div></a></div>
-    <div class="card" style="margin-top:12px"><div class="row"><div class="ico">🤲</div><div class="grow"><b>Sedekah bulan ini</b><div class="small muted">${rp(sedekahBulan)} · tercatat juga di Keuangan</div></div>
-      <button class="btn sm" data-sedekah>＋ Catat</button></div></div>`;
+      <a class="tile" href="#/ibadah/tilawah"><div class="ico">${ic('book')}</div><b>Tilawah</b><div class="small muted">Hal. ${s.page_pos}/${QURAN_PAGES} · hari ini ${log.tilawah || 0} hlm</div></a>
+      <a class="tile" href="#/ibadah/puasa"><div class="ico">${ic('moon')}</div><b>Puasa</b><div class="small muted">${log.puasa ? 'Hari ini: ' + PUASA[log.puasa][1] : s.qadha_debt ? `Hutang qadha ${s.qadha_debt} hari` : 'Catat puasamu'}</div></a>
+      <a class="tile" href="#/ibadah/dzikir"><div class="ico">${ic('beads')}</div><b>Dzikir</b><div class="small muted">${Object.values(log.dzikir || {}).reduce((a, b) => a + b, 0)} hitungan hari ini</div></a>
+      <a class="tile" href="#/ibadah/hafalan"><div class="ico">${ic('brain')}</div><b>Hafalan</b><div class="small muted">${Object.values(s.hafalan).filter(v => v === 'hafal').length} surat hafal</div></a></div>
+    <div class="card" style="margin-top:12px"><div class="row"><div class="ico">${ic('hands')}</div><div class="grow"><b>Sedekah bulan ini</b><div class="small muted">${rp(sedekahBulan)} · tercatat juga di Keuangan</div></div>
+      <button class="btn sm" data-sedekah>${ic('plus', 16)} Catat</button></div></div>`;
 
   root.querySelectorAll('[data-s]').forEach(r => r.onclick = () => pickStatus(r.dataset.s));
   root.querySelectorAll('[data-su]').forEach(b => b.onclick = async () => { const l = getLog(); l.sunnah = { ...l.sunnah, [b.dataset.su]: !l.sunnah?.[b.dataset.su] }; await saveLog(l); });
@@ -63,12 +64,12 @@ async function renderMain(root) {
     try {
       const j = await jadwalHariIni(); const n = nextPrayer(j);
       const el = root.querySelector('#jadwal'); if (!el) return;
-      el.innerHTML = `<div class="row between"><span class="sub">📍 ${esc(s.loc.label || s.loc.city)}</span><span class="sub">${esc(j.today?.hijri || '')}</span></div>
+      el.innerHTML = `<div class="row between"><span class="sub">${ic('pin', 14)} ${esc(s.loc.label || s.loc.city)}</span><span class="sub">${esc(j.today?.hijri || '')}</span></div>
         ${n ? `<div class="sub" style="margin-top:8px">${n.besok ? 'Besok, ' : ''}menuju ${n.label}</div><div class="big">${n.time}</div><div class="sub">${fmtMins(n.mins)} lagi</div>` : ''}
         <div class="row between" style="margin-top:14px;background:rgba(255,255,255,.18);border-radius:calc(var(--radius)*.6);padding:10px 8px">
           ${[['imsak', 'Imsak'], ...SHOLAT].map(([k, l]) => `<div class="center" style="flex:1;${n?.k === k && !n.besok ? 'font-weight:800' : 'opacity:.9'}"><div style="font-size:.68rem">${l}</div><b style="font-size:.85rem">${j.today.times[k]}</b></div>`).join('')}</div>`;
       SHOLAT.forEach(([k]) => { const t = root.querySelector(`[data-time="${k}"]`); if (t) t.textContent = j.today.times[k]; });
-    } catch (e) { const el = root.querySelector('#jadwal'); if (el) el.innerHTML = `<div class="sub">📍 ${esc(s.loc.label || s.loc.city)}</div><p>${esc(e.message)}. Periksa koneksi internet.</p>`; }
+    } catch (e) { const el = root.querySelector('#jadwal'); if (el) el.innerHTML = `<div class="sub">${ic('pin', 14)} ${esc(s.loc.label || s.loc.city)}</div><p>${esc(e.message)}. Periksa koneksi internet.</p>`; }
   }
 }
 

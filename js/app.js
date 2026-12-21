@@ -1,3 +1,4 @@
+import { fillIcons } from './icons.js';
 import { store, kv } from './store.js';
 import { applyTheme } from './themes.js';
 import { toast, rp, esc } from './ui.js';
@@ -53,6 +54,7 @@ window.addEventListener('hashchange', () => route());
 (async function boot() {
   try { await store.init(); } catch (e) { console.error(e); }
   applyTheme(store.profile?.theme);
+  fillIcons();
   route();
   startReminders().catch(e => console.warn('pengingat', e));
   startRecurring();

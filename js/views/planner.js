@@ -1,3 +1,4 @@
+import { ic } from '../icons.js';
 import { store } from '../store.js';
 import { esc, topbar, sheet, toast, todayISO, fmtDay, fmtDate, monthLabel, confirmSheet } from '../ui.js';
 import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage, notebooks, newNoteKey, dayKey, weekKey, monthKey, weekStart, addDays,
@@ -56,7 +57,7 @@ function daily(pc, root) {
     <div class="card" id="tasks">${taskList(page, { withTime: true, placeholder: 'mis. Rapat 10.00 / beli kado' })}</div>
     <div class="section-title"><h2>Kebiasaan</h2><a href="#" data-habits>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${ps.habits.map(h => `<button class="chip ${page.habits?.[h.k] ? 'on' : ''}" data-h="${h.k}">${h.i} ${esc(h.n)}</button>`).join('')}</div>
-    <div class="section-title"><h2>📖 Diary hari ini</h2><a href="#" data-diary>＋ Tulis</a></div>
+    <div class="section-title"><h2>Diary hari ini</h2><a href="#" data-diary>＋ Tulis</a></div>
     <div id="dy">${diaryEntries().filter(e => e.kind === 'diary' && e.date === P.date).map(e => entryCard(e)).join('') || '<p class="small muted" style="margin:0 4px">Ada kejadian spesial? Ulang tahun, barang baru, momen bahagia… catat di diary.</p>'}</div>
     <div class="section-title"><h2>Catatan</h2></div>
     <div class="card"><textarea class="input" id="nt" rows="4" placeholder="Apa yang kamu pikirkan hari ini?" style="border:0;padding:0;background:transparent;resize:vertical">${esc(page.notes || '')}</textarea></div>
@@ -121,7 +122,7 @@ function weekly(pc, root) {
   const wp = getPage(weekKey(P.date)); const ps = pset(); const re = () => renderPlanner(root);
   pc.innerHTML = `
     <div class="row between"><button class="btn sm ghost" data-w="-7">‹</button><b>${fmtDate(days[0])} – ${fmtDate(days[6])}</b><button class="btn sm ghost" data-w="7">›</button></div>
-    <div class="section-title"><h2>🎯 Fokus minggu ini</h2></div><div class="card" id="wt">${taskList(wp, { placeholder: 'mis. Selesaikan laporan' })}</div>
+    <div class="section-title"><h2>Fokus minggu ini</h2></div><div class="card" id="wt">${taskList(wp, { placeholder: 'mis. Selesaikan laporan' })}</div>
     <div class="section-title"><h2>Hari demi hari</h2></div>
     <div class="card"><div class="list">${days.map(d => { const p = getPage(dayKey(d)); const n = p.tasks.length, k = p.tasks.filter(t => t.done).length;
       return `<div class="item" data-go="${d}"><div class="ico" style="flex-direction:column;font-size:.75rem;${d === todayISO() ? 'background:var(--accent);color:var(--on-accent)' : ''}"><b>${HARI[new Date(d + 'T00:00').getDay()]}</b>${+d.slice(8)}</div>
@@ -168,7 +169,7 @@ function monthly(pc, root) {
     ${Object.keys(byMark).length ? `<div class="card"><b>Penanda bulan ini</b>${ps.marks.filter(x => byMark[x.k]).map(x => `<div class="row" style="margin-top:8px;gap:10px">
       <i style="width:12px;height:12px;border-radius:4px;background:${x.c};flex:0 0 12px"></i><span class="grow">${x.i} ${esc(x.n)}</span>
       <span class="small"><b>${byMark[x.k].length} hari</b> <span class="muted">· tgl ${dayRanges(byMark[x.k]).map(fmtR).join(', ')}</span></span></div>`).join('')}</div>` : ''}
-    ${diaryM.length ? `<div class="card"><b>📖 Diary bulan ini</b><div class="list" style="margin-top:6px">${diaryM.map(e => { const t = DIARY_TAGS[e.meta?.tag] || DIARY_TAGS.momen;
+    ${diaryM.length ? `<div class="card"><b>Diary bulan ini</b><div class="list" style="margin-top:6px">${diaryM.map(e => { const t = DIARY_TAGS[e.meta?.tag] || DIARY_TAGS.momen;
       const mk = (getPage(dayKey(e.date)).meta?.marks || []).filter(k => MK[k]);
       return `<div class="item" data-go="${e.date}"><div class="ico" style="font-size:.8rem;flex-direction:column"><b>${+e.date.slice(8)}</b></div>
         <div class="grow"><b class="small">${t[0]} ${esc(e.title || (e.notes || '').slice(0, 40) || t[1])}</b>${mk.length ? `<div class="small muted">${mk.map(k => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${MK[k].c}"></i> ${esc(MK[k].n)}`).join(' · ')}</div>` : ''}</div><span class="muted">›</span></div>`; }).join('')}</div></div>` : ''}

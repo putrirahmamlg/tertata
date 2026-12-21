@@ -1,3 +1,4 @@
+import { ic } from '../icons.js';
 import { store } from '../store.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth, walletsTotal } from '../calc.js';
@@ -15,15 +16,15 @@ export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
 export function renderHome(root) {
   const p = store.profile || {};
   topbar(`<span class="small muted" style="display:block;font-family:var(--font);font-weight:500;font-size:.8rem">${longToday()}</span>${greet()}, ${esc(p.name || 'kamu')} ${store.isPremium() ? '✨' : ''}`,
-    { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">🎨</a><a href="#/pengaturan" class="btn sm ghost" aria-label="Pengaturan">⚙️</a>` });
+    { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">${ic('palette')}</a><a href="#/pengaturan" class="btn sm ghost" aria-label="Pengaturan">${ic('settings')}</a>` });
   const s = summary(thisMonth());
   const W = {
     ringkasan: () => `<div class="hero"><div class="sub">Sisa uang bulan ini</div><div class="big">${rp(s.net)}</div>
       <div class="stats"><div><span class="small">Masuk</span><b>${rp(s.inc)}</b></div><div><span class="small">Keluar</span><b>${rp(s.exp)}</b></div></div>
-      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo semua dompet: <b>${rp(walletsTotal())}</b> · termasuk sisa bulan lalu ›</a></div>`,
+      <a href="#/dompet" class="sub" style="display:flex;align-items:center;gap:6px;margin-top:12px;color:inherit;text-decoration:none">${ic('wallet', 16)}<span>Total saldo semua dompet: <b>${rp(walletsTotal())}</b> · termasuk sisa bulan lalu ›</span></a></div>`,
     aksi: () => `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px">
-      ${[['#/scan', '📷', 'Scan'], ['#/keuangan', '➕', 'Catat'], ['#/budget', '🎯', 'Budget'], ['#/target', '🏦', 'Target']].map(([h, i, l]) =>
-        `<a href="${h}" class="tile center" style="padding:10px 4px"><div style="font-size:1.4rem">${i}</div><div class="small">${l}</div></a>`).join('')}</div>`,
+      ${[['#/scan', 'camera', 'Scan'], ['#/keuangan', 'plus', 'Catat'], ['#/budget', 'target', 'Budget'], ['#/target', 'piggy', 'Target']].map(([h, i, l]) =>
+        `<a href="${h}" class="tile center" style="padding:10px 4px"><div class="qa-ic">${ic(i, 22)}</div><div class="small">${l}</div></a>`).join('')}</div>`,
     pasangan: () => store.household ? (() => { const shared = txOf({ month: thisMonth() }).filter(t => t.household_id);
         const me = shared.filter(t => t.owner_id === store.user.id && t.type === 'expense').reduce((a, t) => a + +t.amount, 0);
         const pa = shared.filter(t => t.owner_id !== store.user.id && t.type === 'expense').reduce((a, t) => a + +t.amount, 0);
@@ -43,21 +44,21 @@ export function renderHome(root) {
     terbaru: () => { const l = txOf({}).slice(0, 5);
       return `<div class="section-title"><h2>Transaksi terbaru</h2><a href="#/keuangan">Semua</a></div><div class="card">${l.length ? `<div class="list">${l.map(txRow).join('')}</div>` : `<div class="empty"><div class="e">🧾</div><p>Belum ada catatan. Ketuk tombol 📷 untuk scan nota pertamamu.</p></div>`}</div>`; },
     ibadah: () => { const l = getLog(); const n = sholatDone(l);
-      return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">🕌</div>
+      return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">${ic('mosque')}</div>
         <div class="grow"><b id="np">${ibSettings().loc ? 'Memuat jadwal…' : 'Atur lokasi jadwal sholat'}</b><div class="small muted">Sholat ${n}/5 hari ini · 🔥 ${streak()} hari</div></div>
         <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>
-      <a href="${ibSettings().quran_mark ? `#/quran/surah/${ibSettings().quran_mark.s}/${ibSettings().quran_mark.a}` : '#/quran'}" class="card row" style="margin-top:10px;text-decoration:none;color:inherit"><div class="ico">📖</div>
+      <a href="${ibSettings().quran_mark ? `#/quran/surah/${ibSettings().quran_mark.s}/${ibSettings().quran_mark.a}` : '#/quran'}" class="card row" style="margin-top:10px;text-decoration:none;color:inherit"><div class="ico">${ic('book')}</div>
         <div class="grow"><b>${ibSettings().quran_mark ? 'Lanjut baca Al-Qur\'an' : 'Baca Al-Qur\'an'}</b><div class="small muted">${ibSettings().quran_mark ? `${SURAH[ibSettings().quran_mark.s - 1]} : ${ibSettings().quran_mark.a} · ` : ''}Tilawah hari ini ${l.tilawah || 0} hlm</div></div><span class="muted">›</span></a>`; },
     planner: () => { const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
       return `<div class="section-title"><h2>To-do hari ini</h2><a href="#/planner">Planner</a></div><div class="card">${open.length ? open.map(t => `<div class="task"><button class="ck" data-hck="${t.i}"></button><div class="grow tx">${t.time ? `<b class="small" style="color:var(--accent)">${t.time}</b> ` : ''}${esc(t.t)}</div></div>`).join('')
         : `<p class="small muted" style="margin:0">${pg.tasks.length ? 'Semua tugas hari ini beres 🎉' : 'Belum ada to-do. <a href="#/planner">Tulis rencanamu</a>'}</p>`}</div>`; },
     diary: () => { const up = upcomingYearly(14); const otd = onThisDay(); if (!up.length && !otd.length) return '';
-      return `<div class="section-title"><h2>📖 Momen</h2><a href="#/planner" onclick="sessionStorage.setItem('ptab','diary')">Diary</a></div><div class="card">
+      return `<div class="section-title"><h2>Momen</h2><a href="#/planner" onclick="sessionStorage.setItem('ptab','diary')">Diary</a></div><div class="card">
         ${up.map(x => `<div class="row between small" style="padding:4px 0"><span>${DIARY_TAGS[x.p.meta?.tag]?.[0] || '✨'} ${esc(x.p.title || 'Momen')}</span><b>${x.left === 0 ? 'Hari ini 🎉' : x.left === 1 ? 'Besok' : x.left + ' hari lagi'}</b></div>`).join('')}
         ${otd.map(e => `<div class="small" style="padding:4px 0">🕰️ <b>${e.date.slice(0, 4)}</b> · ${esc(e.title || (e.notes || '').slice(0, 50))}</div>`).join('')}</div>`; },
     menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
-      <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
-      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
+      <a class="tile" href="#/ibadah"><div class="ico">${ic('mosque')}</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
+      <a class="tile" href="#/planner"><div class="ico">${ic('notebook')}</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
   };
   const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
   root.innerHTML = order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
