@@ -14,7 +14,7 @@ export const sholatOn = () => !!ibSettings().notif;
 
 /* ---------- Bunyi (disintesis, tanpa file audio) ---------- */
 let ac;
-function ctx() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac?.state === 'suspended') ac.resume(); return ac; }
+export function ctx() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac?.state === 'suspended') ac.resume(); return ac; }
 // Browser hanya mengizinkan bunyi setelah pengguna menyentuh layar sekali.
 addEventListener('pointerdown', () => ctx(), { once: true, capture: true });
 
@@ -31,6 +31,7 @@ export function playSound(kind = 'todo') {
   if (kind === 'sholat') { // lonceng lembut naik-turun, diulang 3 kali (±7 detik)
     for (let r = 0; r < 3; r++) [523.25, 659.25, 783.99, 659.25].forEach((f, i) => bell(c, t + r * 2.4 + i * 0.45, f, 1.8, 0.22));
   } else if (kind === 'pre') { [659.25, 523.25].forEach((f, i) => bell(c, t + i * 0.35, f, 1.2, 0.18)); }
+  else if (kind === 'dzikir') bell(c, t, 659.25, 1.4, 0.18); // satu lonceng lembut
   else { [783.99, 1046.5, 1318.5].forEach((f, i) => bell(c, t + i * 0.18, f, 1.3, 0.2)); } // to-do: "ting-ting-ting"
 }
 

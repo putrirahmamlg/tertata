@@ -4,6 +4,7 @@ import { SHOLAT, STATUS, SUNNAH, PUASA, QURAN_PAGES, SURAH, DZIKIR, settings, sa
   sholatDone, streak, lastDays, jadwalHariIni, nextPrayer, fmtMins, startReminder, sunnahList, dzikirList, newKey, ibadahScore } from '../ibadah.js';
 import { txOf, thisMonth, myCategories, shiftMonth } from '../calc.js';
 import { openTxForm } from './finance.js';
+import { playSound, ctx as unlockAudio } from '../reminders.js';
 
 const HARI3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -190,35 +191,75 @@ async function renderPuasa(root) {
 
 /* ---------- Dzikir ---------- */
 let dz = 0;
+// Hitungan yang sedang berjalan dipegang di sini, bukan dibaca ulang dari store tiap ketukan: balasan simpan
+// atau sinkron yang telat membawa angka lama dan dulu membuat hitungan mundur/tidak berubah.
+const live = { date: '', counts: {}, dirty: false, saving: false, timer: 0 };
+const dzCount = k => {
+  const t = todayISO(); if (live.date !== t) Object.assign(live, { date: t, counts: {}, dirty: false });
+  return live.counts[k] ?? (+getLog().dzikir?.[k] || 0);
+};
+const dzLog = () => { const l = getLog(live.date); return { ...l, dzikir: { ...l.dzikir, ...live.counts } }; };
+function setDzCount(k, v) {
+  dzCount(k); live.counts[k] = v; live.dirty = true;
+  const l = dzLog(); store.data.ibadah_logs = [l, ...store.data.ibadah_logs.filter(x => x.id !== l.id)];
+  dzSaveSoon();
+}
+const dzSaveSoon = (ms = 1200) => { clearTimeout(live.timer); live.timer = setTimeout(flushDzikir, ms); };
+// Simpan satu per satu; ketukan yang masuk selagi menyimpan disimpan pada putaran berikutnya.
+async function flushDzikir() {
+  if (!live.dirty || live.saving) return;
+  clearTimeout(live.timer); live.saving = true; live.dirty = false; const date = live.date; let wait = 1200;
+  try { await saveLog(dzLog()); } catch { if (live.date === date) live.dirty = true; wait = 5000; }
+  live.saving = false;
+  if (live.dirty) dzSaveSoon(wait); else if (!onDzikir()) live.counts = {};
+}
+const onDzikir = () => location.hash.startsWith('#/ibadah/dzikir');
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushDzikir(); });
+addEventListener('hashchange', () => { if (!onDzikir()) live.dirty ? flushDzikir() : live.saving || (live.counts = {}); });
+
 function renderDzikir(root) {
   topbar('Dzikir', { back: true, right: `<button class="btn sm ghost" data-atur-dz>⚙️ Atur bacaan</button>` });
   const LIST = dzikirList(); if (dz >= LIST.length) dz = 0;
-  const log = getLog(); const d = LIST[dz]; const n = log.dzikir?.[d.k] || 0; const r = n % d.n; const rounds = Math.floor(n / d.n);
-  const C = 2 * Math.PI * 110;
+  const d = LIST[dz]; const n = dzCount(d.k); const r = n % d.n; const rounds = Math.floor(n / d.n);
+  const C = 2 * Math.PI * 110; const canVibrate = !!navigator.vibrate;
   root.innerHTML = `<div class="chips">${LIST.map((x, i) => `<button class="chip ${i === dz ? 'on' : ''}" data-z="${i}">${esc(x.l)}</button>`).join('')}</div>
-    <button id="tap" style="display:block;margin:24px auto 10px;width:260px;height:260px;border-radius:50%;border:0;background:var(--surface);box-shadow:0 14px 40px -18px var(--accent);position:relative;cursor:pointer;touch-action:manipulation">
+    <div class="dz-wrap" id="dzwrap"><button id="tap" class="dz-tap">
       <svg viewBox="0 0 240 240" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="120" cy="120" r="110" fill="none" stroke="var(--surface2)" stroke-width="10"/>
         <circle id="ring" cx="120" cy="120" r="110" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(r / d.n) * C} ${C}" transform="rotate(-90 120 120)"/></svg>
-      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl;padding:0 26px;line-height:1.5">${d.ar ? esc(d.ar) : `<span style="font-family:var(--heading);direction:ltr;font-size:1.1rem">${esc(d.l)}</span>`}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small muted" id="sub">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
-    <p class="center small muted">Ketuk lingkaran untuk menghitung. HP bergetar kuat setiap mencapai ${d.n}.</p>
-    <div class="card"><b>Total hari ini</b><div class="list">${LIST.map(x => `<div class="row between small" style="padding:6px 0"><span>${esc(x.l)}</span><b data-tot="${x.k}">${log.dzikir?.[x.k] || 0}</b></div>`).join('')}</div>
+      <div style="position:relative"><div style="font-size:1.5rem;font-family:serif;direction:rtl;padding:0 26px;line-height:1.5">${d.ar ? esc(d.ar) : `<span style="font-family:var(--heading);direction:ltr;font-size:1.1rem">${esc(d.l)}</span>`}</div><div id="cnt" style="font-size:3.2rem;font-weight:800;font-family:var(--heading)">${r}</div><div class="small dz-sub" id="sub">dari ${d.n}${rounds ? ` · ${rounds} putaran` : ''}</div></div></button>
+      ${canVibrate ? '' : '<input type="checkbox" switch id="dzhap" class="dz-hap" tabindex="-1" aria-hidden="true" hidden>'}</div>
+    <p class="center small muted">Ketuk lingkaran untuk menghitung. ${canVibrate ? `HP bergetar kuat setiap mencapai ${d.n}.` : `Setiap mencapai ${d.n}, lingkaran berubah warna, disertai lonceng bila HP tidak disenyapkan.`}</p>
+    <div class="card"><b>Total hari ini</b><div class="list">${LIST.map(x => `<div class="row between small" style="padding:6px 0"><span>${esc(x.l)}</span><b data-tot="${x.k}">${dzCount(x.k)}</b></div>`).join('')}</div>
       <button class="btn line sm" data-reset style="margin-top:8px">Reset ${esc(d.l)}</button></div>`;
   document.querySelector('[data-atur-dz]').onclick = () => editDzikir(() => renderDzikir(root));
   root.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { dz = +b.dataset.z; renderDzikir(root); });
-  let pending = 0, t;
-  root.querySelector('#tap').onclick = () => {
-    const l = getLog(); const v = (l.dzikir?.[d.k] || 0) + 1; l.dzikir = { ...l.dzikir, [d.k]: v };
-    const rr = v % d.n, done = rr === 0; const ring = root.querySelector('#ring'); const tot = root.querySelector(`[data-tot="${d.k}"]`); if (tot) tot.textContent = v;
-    root.querySelector('#cnt').textContent = done ? `${d.n} ✓` : rr; ring.setAttribute('stroke-dasharray', `${(done ? 1 : rr / d.n) * C} ${C}`);
-    const sub = root.querySelector('#sub'); if (sub) sub.textContent = `dari ${d.n}${Math.floor(v / d.n) ? ` · ${Math.floor(v / d.n)} putaran` : ''}`;
-    if (done) { haptic([300, 120, 300]); root.querySelector('#tap').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 380 });
-      toast(`✓ ${d.l} ${d.n}x selesai`); }
-    else haptic(20);
-    // simpan dengan jeda agar ringan
-    store.data.ibadah_logs = [l, ...store.data.ibadah_logs.filter(x => x.id !== l.id)];
-    clearTimeout(t); t = setTimeout(() => saveLog(getLog()), 1200);
+  const $ = q => root.querySelector(q);
+  const wrap = $('#dzwrap'), tap = $('#tap'), ring = $('#ring'), cnt = $('#cnt'), sub = $('#sub'), tot = $(`[data-tot="${d.k}"]`), hap = $('#dzhap');
+  // iPhone (iOS 26.5+) hanya bergetar bila jari benar-benar menyentuh sakelar bawaan Safari, tidak bisa dari skrip.
+  // Jadi sakelar tak terlihat ditaruh di atas lingkaran khusus untuk ketukan yang akan mencapai target.
+  const arm = v => { if (hap) hap.hidden = (v + 1) % d.n !== 0; };
+  arm(n);
+  let buzzUntil = 0;
+  const count = () => {
+    const v = dzCount(d.k) + 1, rr = v % d.n, done = rr === 0, now = performance.now();
+    cnt.textContent = done ? `${d.n} ✓` : rr; ring.setAttribute('stroke-dasharray', `${(done ? 1 : rr / d.n) * C} ${C}`);
+    sub.textContent = `dari ${d.n}${Math.floor(v / d.n) ? ` · ${Math.floor(v / d.n)} putaran` : ''}`; if (tot) tot.textContent = v;
+    tap.classList.toggle('done', done);
+    if (done) {
+      haptic([300, 120, 300]); buzzUntil = now + 720; if (!canVibrate) playSound('dzikir');
+      tap.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 380 });
+      toast(`✓ ${d.l} ${d.n}x selesai`);
+    } else if (now > buzzUntil) haptic(20); // getar ketukan berikutnya tidak boleh memotong getar target
+    setDzCount(d.k, v);
   };
-  root.querySelector('[data-reset]').onclick = async () => { const l = getLog(); l.dzikir = { ...l.dzikir, [d.k]: 0 }; await saveLog(l); };
+  // Dihitung saat jari menyentuh, bukan saat klik: klik hilang bila jari sedikit bergeser atau dua jempol bergantian cepat.
+  wrap.addEventListener('pointerdown', e => { if (e.button === 0) count(); });
+  tap.addEventListener('click', e => { if (e.detail === 0) { count(); arm(dzCount(d.k)); } }); // papan ketik & pembaca layar
+  // Sakelar baru dipasang/dilepas setelah klik ketukan ini selesai, supaya getarnya tidak maju atau mundur satu hitungan.
+  for (const t of ['pointerup', 'pointercancel']) wrap.addEventListener(t, () => setTimeout(() => arm(dzCount(d.k)), 40));
+  wrap.addEventListener('touchend', () => { if (!canVibrate) unlockAudio(); }); // Safari baru mengizinkan bunyi setelah jari terangkat
+  wrap.addEventListener('contextmenu', e => e.preventDefault());
+  $('[data-reset]').onclick = () => { setDzCount(d.k, 0); renderDzikir(root); };
 }
 
 function editDzikir(done) {
