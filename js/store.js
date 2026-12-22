@@ -45,7 +45,23 @@ export const kv = { get: async k => (await local.get('kv', k))?.v, set: (k, v) =
 const SB_ORIGIN = CONFIG.SUPABASE_URL ? new URL(CONFIG.SUPABASE_URL).origin : '';
 const SB_PROXY = CONFIG.SUPABASE_PROXY && SB_ORIGIN ? new URL(CONFIG.SUPABASE_PROXY, location.origin).href.replace(/\/$/, '') : '';
 export const viaProxy = u => (SB_PROXY && typeof u === 'string' && u.startsWith(SB_ORIGIN + '/')) ? SB_PROXY + u.slice(SB_ORIGIN.length) : u;
+// Perpanjangan login (token berlaku 1 jam). Pustaka Supabase menghapus login pada jawaban apa pun yang bukan
+// gangguan jaringan, termasuk "terlalu banyak permintaan" (429) atau halaman blokir provider. Di sini hanya penolakan
+// yang memang berarti login sudah tidak berlaku yang diteruskan; sisanya dianggap gangguan sementara (503).
+const LOGIN_DEAD = /refresh_token_not_found|refresh_token_already_used|session_not_found|session_expired|user_not_found|user_banned|invalid refresh token/i;
+const within = ms => (AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+async function refreshLogin(url, init) {
+  for (const u of new Set([viaProxy(url), url])) { // lewat domain Tertata dulu, lalu langsung ke Supabase
+    try {
+      const r = await fetch(u, { ...init, ...within(u === url ? 6000 : 12000) }); const body = await r.clone().text();
+      let j; try { j = JSON.parse(body); } catch {}
+      if ((r.ok && j?.access_token) || (!r.ok && j && LOGIN_DEAD.test(body))) return r;
+    } catch {}
+  }
+  return new Response('{"msg":"Server belum bisa dihubungi"}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+}
 function proxyFetch(input, init) {
+  if (typeof input === 'string' && input.includes('/auth/v1/token?grant_type=refresh_token')) return refreshLogin(input, init);
   if (typeof input === 'string') return fetch(viaProxy(input), init);
   if (input instanceof URL) return fetch(viaProxy(input.href), init);
   if (input instanceof Request && viaProxy(input.url) !== input.url) return fetch(new Request(viaProxy(input.url), input), init);
@@ -77,21 +93,24 @@ export const store = {
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   emit() { listeners.forEach(f => f(this)); },
 
+  hasLogin() { try { return !!localStorage.getItem(`sb-${new URL(CONFIG.SUPABASE_URL).hostname.split('.')[0]}-auth-token`); } catch { return false; } },
   async init() {
+    const had = this.cloudReady && this.hasLogin();
     if (this.cloudReady) {
       try {
         // link reset kata sandi dari email membawa type=recovery; tandai sebelum Supabase membersihkan URL
         this.recovery = /type=recovery/.test(location.hash + location.search);
         const { createClient } = await loadSupabaseLib();
         this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: proxyFetch } });
-        const { data, error: authErr } = await this.sb.auth.getSession();
-        if (!data.session && authErr?.name === 'AuthRetryableFetchError') this.loadError = true; // masih login, hanya sinyalnya putus
+        const { data } = await this.sb.auth.getSession();
         // gagal memuat (sinyal putus) tidak boleh dianggap akun kosong: tampilkan layar "coba lagi"
         if (data.session) try { await this.enterCloud(data.session.user); } catch (e) { console.warn(e); this.loadError = true; }
-        this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') location.reload(); if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
+        this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') { if (!this.leaving) sessionStorage.setItem('login-habis', '1'); location.reload(); } if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
         if (this.recovery && data.session) location.hash = '#/sandi-baru';
       } catch (e) { console.warn('Cloud tidak tersedia, pakai mode lokal', e); }
     }
+    // login masih tersimpan tapi belum bisa dipakai (sinyal putus, server sibuk): jangan tampilkan halaman masuk
+    if (this.mode === 'local' && had) { if (this.hasLogin()) this.loadError = true; else this.expired = true; }
     if (this.mode === 'local') await this.loadLocal();
   },
 

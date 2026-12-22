@@ -18,13 +18,16 @@ export async function renderAccount(root) {
       ${localTx ? `<div class="card tint"><b>📦 Ada ${localTx} catatan dari mode tanpa akun</b><p class="small muted">Pindahkan ke akunmu supaya ikut tersinkron.</p><button class="btn sm" data-import>Pindahkan sekarang</button></div>` : ''}
       <a class="btn ghost block" style="margin-top:14px" href="#/sandi-baru">🔑 Ganti kata sandi</a>
       <button class="btn line block" style="margin-top:10px" data-out>Keluar</button>`;
-    root.querySelector('[data-out]').onclick = async () => { if (await confirmSheet('Keluar dari akun?', 'Keluar')) { await store.sb.auth.signOut(); location.hash = ''; location.reload(); } };
+    root.querySelector('[data-out]').onclick = async () => { if (await confirmSheet('Keluar dari akun?', 'Keluar')) { store.leaving = true; await store.sb.auth.signOut({ scope: 'local' }); location.hash = ''; location.reload(); } };
     root.querySelector('[data-import]')?.addEventListener('click', e => importLocal(e.target));
     return;
   }
   let mode = 'login';
+  // browser di dalam WA/IG/FB sering tidak menyimpan login, jadi pengguna diminta masuk setiap kali membuka
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
   const draw = () => {
     root.innerHTML = `<div class="center" style="margin:10px 0 18px"><div style="font-size:2.6rem">🌸</div><h2>${mode === 'login' ? 'Masuk ke akunmu' : 'Buat akun baru'}</h2></div>
+      ${inApp ? '<div class="card tint small" style="margin-bottom:12px"><b>Supaya tidak diminta masuk terus</b><br>Kamu membuka Tertata dari dalam aplikasi lain. Ketuk menu ⋮ atau ⋯, pilih "Buka di Chrome/Safari", lalu masuk di sana.</div>' : ''}
       <div class="seg"><button data-m="login" class="${mode === 'login' ? 'on' : ''}">Masuk</button><button data-m="daftar" class="${mode === 'daftar' ? 'on' : ''}">Daftar</button></div>
       ${mode === 'daftar' ? `<label class="f">Nama panggilan</label><input class="input" id="nm" />` : ''}
       <label class="f">Email</label><input class="input" id="em" type="email" autocomplete="email" />

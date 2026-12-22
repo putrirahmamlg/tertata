@@ -27,7 +27,7 @@ const view = () => document.getElementById('view');
 
 async function route(keepScroll = false) {
   if (store.loadError) { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = '';
-    view().innerHTML = `<div class="empty" style="padding-top:30vh"><div class="e">📶</div><p>Belum bisa memuat datamu. Periksa internet, lalu coba lagi.<br>Catatanmu tetap aman di akun.</p><button class="btn" onclick="location.reload()">Coba lagi</button></div>`; return; }
+    view().innerHTML = `<div class="empty" style="padding-top:30vh"><div class="e">📶</div><p>Belum bisa menghubungkan ke akunmu. Aplikasi mencoba lagi otomatis.<br>Kamu tetap masuk dan catatanmu aman.</p><button class="btn" onclick="location.reload()">Coba lagi</button></div>`; return; }
   const y = window.scrollY;
   const [name, ...params] = (location.hash.replace(/^#\/?/, '') || 'beranda').split('/');
   document.getElementById('sheet-root').innerHTML = '';
@@ -70,7 +70,15 @@ window.addEventListener('partner-tx', e => {
 window.addEventListener('hashchange', () => route());
 
 (async function boot() {
+  const slow = setTimeout(() => { view().innerHTML = '<div class="center" style="padding-top:30vh"><div class="loader"></div><p class="small muted">Menghubungkan ke akunmu…</p></div>'; }, 1200);
   try { await store.init(); } catch (e) { console.error(e); }
+  clearTimeout(slow); navigator.storage?.persist?.().catch(() => {}); // minta HP tidak membuang data login saat memori penuh
+  if (store.loadError) { // coba lagi sendiri: makin lama makin jarang, dan segera saat internet kembali
+    const n = +sessionStorage.getItem('coba') || 0; sessionStorage.setItem('coba', n + 1);
+    setTimeout(() => location.reload(), Math.min(60, 4 * 2 ** n) * 1000); window.addEventListener('online', () => location.reload());
+  } else sessionStorage.removeItem('coba');
+  if (store.mode === 'local' && (store.expired || sessionStorage.getItem('login-habis'))) { sessionStorage.removeItem('login-habis');
+    location.hash = '#/akun'; setTimeout(() => toast('Masa login berakhir. Masuk lagi ya, datamu aman di akun.'), 600); }
   applyTheme(store.profile?.theme);
   route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
