@@ -5,6 +5,12 @@
 // Secret:  GEMINI_API_KEY (sama dengan scan-receipt). Opsional: VOICE_DAILY_QUOTA (default 2), VOICE_PLUS_QUOTA (default 20), GEMINI_MODEL
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// Kunci model baru; kunci lama hanya cadangan sampai Supabase menghentikannya (awal 2027).
+const apiKey = (baru: string, lama: string): string => {
+  try { const k = JSON.parse(Deno.env.get(baru) ?? '{}').default; if (k) return k; } catch { /* pakai kunci lama */ }
+  return Deno.env.get(lama)!;
+};
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -34,12 +40,12 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get('Authorization') ?? '';
     const url = Deno.env.get('SUPABASE_URL')!;
-    const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+    const userClient = createClient(url, apiKey('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: 'Silakan login dulu' }, 401);
     uid = user.id;
 
-    admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
     const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, voice_plus_until').eq('id', uid).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
     if (!premium) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);

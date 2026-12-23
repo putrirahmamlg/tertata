@@ -41,11 +41,11 @@ Tanpa setup apa pun, aplikasi langsung bisa dipakai. Data tersimpan di HP saja, 
 ### 1. Buat project Supabase (gratis)
 1. Daftar di https://supabase.com → **New project**
 2. Buka **SQL Editor** → tempel isi `supabase/schema.sql` → **Run**. File ini aman dijalankan ulang setiap ada update.
-3. Buka **Project Settings → API**, salin **Project URL** dan **anon public key**
+3. Buka **Project Settings → API**, salin **Project URL** dan **publishable key** (`sb_publishable_...`)
 4. Isi keduanya di `js/config.js`:
    ```js
    SUPABASE_URL: 'https://xxxx.supabase.co',
-   SUPABASE_ANON_KEY: 'eyJ...',
+   SUPABASE_ANON_KEY: 'sb_publishable_...',
    ```
 5. *(Opsional)* Di **Authentication → Providers → Email**, matikan "Confirm email" supaya pembeli bisa langsung masuk tanpa verifikasi email.
 
