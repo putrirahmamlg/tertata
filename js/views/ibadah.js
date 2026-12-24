@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, monthLabel, haptic } from '../ui.js';
+import { esc, rp, topbar, sheet, toast, todayISO, fmtDate, fmtDay, monthLabel, haptic } from '../ui.js';
 import { SHOLAT, STATUS, SUNNAH, PUASA, QURAN_PAGES, SURAH, DZIKIR, settings, saveSettings, getLog, saveLog, myLogs, partnerLog,
   sholatDone, streak, lastDays, jadwalHariIni, nextPrayer, fmtMins, startReminder, sunnahList, dzikirList, newKey, ibadahScore } from '../ibadah.js';
 import { txOf, thisMonth, myCategories, shiftMonth } from '../calc.js';
@@ -7,6 +7,13 @@ import { openTxForm } from './finance.js';
 import { playSound, ctx as unlockAudio } from '../reminders.js';
 
 const HARI3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+// Hari yang sedang dicatat di halaman Ibadah. null = hari ini. Boleh mundur sampai 6 hari (isi susulan), tidak bisa ke depan.
+let iDay = null;
+const curDay = () => (iDay && iDay < todayISO() ? iDay : todayISO());
+const dayName = iso => { const f = fmtDay(iso); return f === 'Kemarin' ? 'kemarin' : f; };
+// setiap kali halaman Ibadah dibuka lagi, kembali ke hari ini
+window.addEventListener('hashchange', () => { if (/^#\/ibadah\/?$/.test(location.hash)) iDay = null; });
 
 export function renderIbadah(root, sub) {
   const subs = { tilawah: renderTilawah, puasa: renderPuasa, dzikir: renderDzikir, hafalan: renderHafalan, lokasi: renderLokasi };
@@ -16,7 +23,7 @@ export function renderIbadah(root, sub) {
 
 async function renderMain(root) {
   topbar('Ibadah', { right: `<a class="btn sm ghost" href="#/ibadah/lokasi">📍</a>` });
-  const s = settings(); const log = getLog(); const done = sholatDone(log); const st = streak();
+  const s = settings(); const day = curDay(); const isToday = day === todayISO(); const log = getLog(day); const done = sholatDone(log); const st = streak();
   const sedekah = myCategories('expense').find(c => /sedekah/i.test(c.name));
   const sedekahBulan = sedekah ? txOf({ month: thisMonth() }).filter(t => t.category_id === sedekah.id).reduce((a, t) => a + +t.amount, 0) : 0;
   const pl = partnerLog();
@@ -25,19 +32,24 @@ async function renderMain(root) {
     <div class="hero" id="jadwal"><div class="sub">${s.loc ? '📍 ' + esc(s.loc.label || s.loc.city) : 'Jadwal sholat'}</div>
       ${s.loc ? `<div class="loader" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></div>` : `<div class="big" style="font-size:1.3rem">Atur lokasimu dulu</div>
         <p class="sub">Supaya jadwal sholat sesuai kotamu (standar Kemenag RI).</p><a class="btn sm" style="background:#fff;color:#333" href="#/ibadah/lokasi">Atur lokasi</a>`}</div>
-    <div class="section-title"><h2>Sholat hari ini</h2><span class="small muted">${done}/5 · 🔥 ${st} hari</span></div>
+    <div class="section-title"><h2>Sholat ${isToday ? 'hari ini' : esc(dayName(day))}</h2><span class="small muted">${done}/5${isToday ? ` · 🔥 ${st} hari` : ''}</span></div>
+    <div class="row between" style="margin:-4px 0 8px"><button class="btn sm ghost" data-day="-1" ${day <= week[0].iso ? 'disabled' : ''}>‹ Hari sebelumnya</button>
+      ${isToday ? '<span class="small muted">Lupa mencatat? Isi susulan</span>' : '<button class="btn sm" data-day="0">Kembali ke hari ini</button>'}
+      ${isToday ? '<span style="width:34px"></span>' : '<button class="btn sm ghost" data-day="1">›</button>'}</div>
+    ${isToday ? '' : `<p class="small muted" style="margin:0 0 8px">Mengisi catatan susulan untuk ${esc(dayName(day))}. Amalan sunnah di bawah juga ikut tanggal ini.</p>`}
     <div class="card"><div class="list">${SHOLAT.map(([k, label]) => { const v = log.sholat?.[k];
       return `<div class="item" data-s="${k}"><div class="ico" style="${v ? 'background:color-mix(in srgb,var(--accent) 20%,var(--surface))' : ''}">${v ? STATUS[v][0] : '○'}</div>
         <div class="grow"><b>${label}</b><div class="small muted" data-t="${k}">${v ? STATUS[v][1] : 'Belum dicatat'}</div></div><span class="muted small" data-time="${k}"></span></div>`; }).join('')}</div></div>
-    <div class="section-title"><h2>Amalan sunnah</h2><a href="#" data-atur-sunnah>Atur</a></div>
+    <div class="section-title"><h2>Amalan sunnah${isToday ? '' : ` <span class="small muted" style="font-weight:400">· ${esc(dayName(day))}</span>`}</h2><a href="#" data-atur-sunnah>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${sunnahList().map(x => `<button class="chip ${log.sunnah?.[x.k] ? 'on' : ''}" data-su="${x.k}">${esc(x.l)}</button>`).join('') || '<span class="small muted">Belum ada amalan. Ketuk "Atur" untuk menambah.</span>'}</div>
     <div class="section-title"><h2>7 hari terakhir</h2><span class="small muted">${week.reduce((a, x) => a + ibadahScore(x.log).total, 0)} ibadah</span></div>
     <div class="card">${(() => { const sc = week.map(x => ibadahScore(x.log)); const max = Math.max(8, ...sc.map(x => x.total));
       return `<div class="row between" style="align-items:flex-end">${week.map(({ iso, d }, i) => { const v = sc[i]; const H = 84;
-        return `<div class="center" style="flex:1"><div style="height:${H}px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center">
+        return `<div class="center" data-pick="${iso}" style="flex:1;cursor:pointer;${iso === day && !isToday ? 'background:var(--surface2);border-radius:10px;' : ''}"><div style="height:${H}px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center">
           ${v.sunnah ? `<div style="width:60%;max-width:22px;height:${(v.sunnah / max) * H}px;border-radius:6px 6px 0 0;background:var(--accent2,#8FB9A8)"></div>` : ''}
           <div style="width:60%;max-width:22px;height:${Math.max(v.total ? 0 : 4, (v.wajib / max) * H)}px;border-radius:${v.sunnah ? '0 0 6px 6px' : '6px'};background:var(--accent);opacity:${v.total ? 1 : .15}"></div></div>
-          <div class="small ${iso === todayISO() ? '' : 'muted'}" style="margin-top:4px;${iso === todayISO() ? 'font-weight:700' : ''}">${HARI3[d.getDay()]}</div><div class="small muted">${v.total}</div></div>`; }).join('')}</div>
+          <div class="small ${iso === day ? '' : 'muted'}" style="margin-top:4px;${iso === day ? 'font-weight:700' : ''}">${HARI3[d.getDay()]}</div><div class="small muted">${v.total}</div></div>`; }).join('')}</div>
+        <p class="small muted center" style="margin:8px 0 0">Ketuk salah satu hari untuk melihat atau mengisi catatannya</p>
         <div class="row small muted" style="gap:14px;margin-top:10px;justify-content:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);vertical-align:-1px"></i> Wajib</span>
           <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2,#8FB9A8);vertical-align:-1px"></i> Sunnah (amalan, tilawah, dzikir, puasa)</span></div>`; })()}</div>
     ${store.household && store.partner ? `<div class="card tint" style="margin-top:12px"><div class="row"><div style="font-size:1.6rem">💑</div><div class="grow"><b>${esc(store.partner.name || 'Pasangan')} hari ini</b>
@@ -54,8 +66,13 @@ async function renderMain(root) {
     <div class="card" style="margin-top:12px"><div class="row"><div class="ico">🤲</div><div class="grow"><b>Sedekah bulan ini</b><div class="small muted">${rp(sedekahBulan)} · tercatat juga di Keuangan</div></div>
       <button class="btn sm" data-sedekah>＋ Catat</button></div></div>`;
 
-  root.querySelectorAll('[data-s]').forEach(r => r.onclick = () => pickStatus(r.dataset.s));
-  root.querySelectorAll('[data-su]').forEach(b => b.onclick = async () => { const l = getLog(); l.sunnah = { ...l.sunnah, [b.dataset.su]: !l.sunnah?.[b.dataset.su] }; await saveLog(l); });
+  const goDay = iso => { iDay = iso >= todayISO() ? null : iso; renderMain(root); };
+  root.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { const n = +b.dataset.day; if (!n) return goDay(todayISO());
+    const d = new Date(day + 'T00:00'); d.setDate(d.getDate() + n); const iso = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    if (iso >= week[0].iso) goDay(iso); });
+  root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { goDay(b.dataset.pick); root.querySelector('.section-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  root.querySelectorAll('[data-s]').forEach(r => r.onclick = () => pickStatus(r.dataset.s, day));
+  root.querySelectorAll('[data-su]').forEach(b => b.onclick = async () => { const l = getLog(day); l.sunnah = { ...l.sunnah, [b.dataset.su]: !l.sunnah?.[b.dataset.su] }; await saveLog(l); });
   root.querySelector('[data-atur-sunnah]').onclick = e => { e.preventDefault(); editSunnah(); };
   root.querySelector('[data-sedekah]').onclick = () => openTxForm({ type: 'expense', category_id: sedekah?.id, merchant: 'Sedekah' });
   root.querySelector('[data-nudge]')?.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(`Sayang, sudah sholat belum? 🤍 Yuk catat di ${location.origin + location.pathname}#/ibadah`)));
@@ -68,7 +85,7 @@ async function renderMain(root) {
         ${n ? `<div class="sub" style="margin-top:8px">${n.besok ? 'Besok, ' : ''}menuju ${n.label}</div><div class="big">${n.time}</div><div class="sub">${fmtMins(n.mins)} lagi</div>` : ''}
         <div class="row between" style="margin-top:14px;background:rgba(255,255,255,.18);border-radius:calc(var(--radius)*.6);padding:10px 8px">
           ${[['imsak', 'Imsak'], ...SHOLAT].map(([k, l]) => `<div class="center" style="flex:1;${n?.k === k && !n.besok ? 'font-weight:800' : 'opacity:.9'}"><div style="font-size:.68rem">${l}</div><b style="font-size:.85rem">${j.today.times[k]}</b></div>`).join('')}</div>`;
-      SHOLAT.forEach(([k]) => { const t = root.querySelector(`[data-time="${k}"]`); if (t) t.textContent = j.today.times[k]; });
+      if (isToday) SHOLAT.forEach(([k]) => { const t = root.querySelector(`[data-time="${k}"]`); if (t) t.textContent = j.today.times[k]; });
     } catch (e) { const el = root.querySelector('#jadwal'); if (el) el.innerHTML = `<div class="sub">📍 ${esc(s.loc.label || s.loc.city)}</div><p>${esc(e.message)}. Periksa koneksi internet.</p>`; }
   }
 }
@@ -100,12 +117,13 @@ function editSunnah() {
   sheet('', draw);
 }
 
-function pickStatus(k) {
-  const label = SHOLAT.find(s => s[0] === k)[1]; const cur = getLog().sholat?.[k];
-  sheet(`<h2>Sholat ${label}</h2><div class="list" style="margin-top:8px">${Object.entries(STATUS).map(([v, [i, l]]) => `<div class="item" data-v="${v}"><div class="ico">${i}</div><b class="grow">${l}</b>${cur === v ? '✓' : ''}</div>`).join('')}
+function pickStatus(k, day = todayISO()) {
+  const today = day === todayISO();
+  const label = SHOLAT.find(s => s[0] === k)[1]; const cur = getLog(day).sholat?.[k];
+  sheet(`<h2>Sholat ${label}${today ? '' : ` <span class="small muted" style="font-weight:400">· ${esc(dayName(day))}</span>`}</h2><div class="list" style="margin-top:8px">${Object.entries(STATUS).map(([v, [i, l]]) => `<div class="item" data-v="${v}"><div class="ico">${i}</div><b class="grow">${l}</b>${cur === v ? '✓' : ''}</div>`).join('')}
     ${cur ? `<div class="item" data-v=""><div class="ico">↩️</div><b class="grow">Hapus catatan</b></div>` : ''}</div>`, (el, close) => {
-    el.querySelectorAll('[data-v]').forEach(r => r.onclick = async () => { close(); const l = getLog(); l.sholat = { ...l.sholat, [k]: r.dataset.v || null }; await saveLog(l);
-      if (sholatDone(l) === 5) toast('MasyaAllah, 5 waktu lengkap hari ini 🤍'); });
+    el.querySelectorAll('[data-v]').forEach(r => r.onclick = async () => { close(); const l = getLog(day); l.sholat = { ...l.sholat, [k]: r.dataset.v || null }; await saveLog(l);
+      if (sholatDone(l) === 5) toast(today ? 'MasyaAllah, 5 waktu lengkap hari ini 🤍' : `Catatan ${dayName(day)} lengkap 5 waktu 🤍`); else if (!today) toast(`Tersimpan untuk ${dayName(day)}`); });
   });
 }
 
