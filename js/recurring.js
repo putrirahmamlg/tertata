@@ -1,6 +1,6 @@
 // Transaksi rutin: pengeluaran/pemasukan yang tercatat otomatis (mis. sedekah subuh Rp5.000 tiap hari).
 // Aturan disimpan di profil (ikut sinkron antar-HP); transaksinya dibuat saat aplikasi dibuka.
-import { store } from './store.js';
+import { store, fixedId } from './store.js';
 import { pset, savePset } from './planner.js';
 import { todayISO } from './ui.js';
 
@@ -25,12 +25,6 @@ function matches(r, d) {
 export async function skipRecurring(t) {
   const list = rules(); if (!list.some(r => r.id === t.items?.recurring)) return;
   await saveRules(list.map(r => r.id === t.items.recurring ? { ...r, skip: [...new Set([...(r.skip || []), t.date])] } : r));
-}
-// ID tetap per aturan + tanggal: dua HP yang dibuka bersamaan tidak mencatat dobel.
-async function fixedId(s) {
-  if (!crypto.subtle) return undefined;
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
 let running = false;

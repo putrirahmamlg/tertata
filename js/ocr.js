@@ -84,6 +84,7 @@ export function parseReceipt(text) {
 
 const BRANDS = /\b(indomaret|alfamart|alfamidi|superindo|hypermart|transmart|lawson|family ?mart|circle ?k|pertamina|shell|kimia farma|guardian|watsons|starbucks|kopi kenangan|janji jiwa|mcdonald'?s|kfc|hokben|gramedia|matahari)\b/i;
 const CAT_RULES = [
+  ['Tabungan & Investasi', /\btabungan\b|nabung|investasi|reksa ?dana|\bsaham\b|deposito/i],
   ['Belanja Harian', /indomaret|alfamart|alfamidi|superindo|hypermart|transmart|giant|lotte|hero|super ?market|minimarket|toko|grosir|sembako|lawson|family ?mart|circle ?k/i],
   ['Makan & Minum', /resto|restoran|rumah makan|warung|cafe|kafe|coffee|kopi|bakso|mie|ayam|sate|pizza|burger|kfc|mcd|mcdonald|starbucks|janji jiwa|kenangan|chatime|hokben|solaria|bakery|roti|martabak|nasi|food|\beat|\bteh\b|boba|richeese|wingstop|gacoan/i],
   ['Transportasi', /pertamina|shell|spbu|bp ?akr|vivo|gojek|grab|maxim|parkir|\btol\b|e-?toll|krl|mrt|transjakarta|\bkai\b|bensin|pertalite|pertamax/i],

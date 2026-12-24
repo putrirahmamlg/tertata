@@ -258,7 +258,7 @@ export function renderBudget(root) {
 }
 function editCategory(c) {
   c = { ...c };
-  const ICONS = ['🍜', '☕', '🛒', '🛵', '⛽', '💡', '📱', '💊', '👗', '💄', '🎬', '🎒', '👶', '🐱', '🏠', '🎁', '✈️', '🤲', '📦', '✨'];
+  const ICONS = ['🍜', '☕', '🛒', '🛵', '⛽', '💡', '📱', '💊', '👗', '💄', '🎬', '🎒', '👶', '🐱', '🏠', '🎁', '✈️', '🤲', '💰', '📦', '✨'];
   sheet(`<h2>${c.id ? 'Ubah kategori' : 'Kategori baru'}</h2>
     <label class="f">Nama</label><input class="input" id="n" value="${esc(c.name || '')}" />
     <label class="f">Ikon</label><div class="chips" style="flex-wrap:wrap">${ICONS.map(i => `<button class="chip ${i === c.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div>

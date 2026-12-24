@@ -4,14 +4,24 @@ import { CONFIG } from './config.js';
 const TABLES = ['wallets', 'categories', 'transactions', 'goals', 'ibadah_logs', 'planner_pages'];
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + Math.random().toString(16).slice(2));
 
+// ID tetap dari sebuah teks: dua HP yang dibuka bersamaan tidak membuat data dobel.
+export async function fixedId(s) {
+  if (!crypto.subtle) return undefined;
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 export const DEFAULT_CATEGORIES = [
   ['Makan & Minum', '🍜', '#F4A261', 'expense', 1500000], ['Belanja Harian', '🛒', '#E76F51', 'expense', 1000000],
   ['Transportasi', '🛵', '#2A9D8F', 'expense', 500000], ['Tagihan', '💡', '#E9C46A', 'expense', 750000],
   ['Kesehatan', '💊', '#90BE6D', 'expense', 300000], ['Fashion & Diri', '👗', '#F28482', 'expense', 300000],
   ['Hiburan', '🎬', '#9D8DF1', 'expense', 300000], ['Pendidikan & Anak', '🎒', '#4D96FF', 'expense', 500000],
-  ['Sedekah & Zakat', '🤲', '#43AA8B', 'expense', 0], ['Lainnya', '📦', '#ADB5BD', 'expense', 0],
+  ['Sedekah & Zakat', '🤲', '#43AA8B', 'expense', 0],
+  ['Tabungan & Investasi', '💰', '#2F8F9D', 'expense', 0], ['Lainnya', '📦', '#ADB5BD', 'expense', 0],
   ['Gaji', '💼', '#43AA8B', 'income', 0], ['Usaha / Jualan', '🏪', '#57CC99', 'income', 0], ['Pemasukan Lain', '🎁', '#80ED99', 'income', 0],
 ].map(([name, icon, color, type, budget], i) => ({ name, icon, color, type, budget, sort: i }));
+const SAVINGS = DEFAULT_CATEGORIES.find(c => c.name === 'Tabungan & Investasi');
+const LIKE_SAVINGS = /tabung|nabung|saving|invest|reksa ?dana|saham|deposito|dana darurat|logam mulia/i; // kategori serupa buatan pengguna
 
 /* ---------- IndexedDB kecil ---------- */
 let _db;
@@ -123,6 +133,7 @@ export const store = {
       await local.put('wallets', { id: uid(), name: 'Dompet Utama', icon: '👛', type: 'personal' });
       for (const t of ['categories', 'wallets']) this.data[t] = await local.all(t);
     }
+    await this.addSavingsCategory();
   },
 
   /* ----- cloud ----- */
@@ -135,7 +146,31 @@ export const store = {
       await this.sb.from('wallets').insert({ name: 'Dompet Pribadi', icon: '👛', type: 'personal', owner_id: user.id });
       await this.loadCloud();
     }
+    await this.addSavingsCategory();
     this.subscribe();
+  },
+  // Akun yang dibuat sebelum "Tabungan & Investasi" menjadi kategori bawaan mendapatkannya sekali saja.
+  // Dilewati bila sudah punya kategori serupa; ditandai supaya tidak muncul lagi bila pengguna menghapusnya.
+  async addSavingsCategory() {
+    const KEY = 'kat_tabungan', cloud = this.mode === 'cloud';
+    try {
+      if (cloud ? !this.profile || this.profile.planner?.[KEY] : await kv.get(KEY)) return;
+      const has = this.data.categories.some(c => (!cloud || c.owner_id === this.user.id) && c.type === 'expense' && LIKE_SAVINGS.test(c.name));
+      if (!has) {
+        // urutan 9 = tepat sebelum "Lainnya" di akun lama (nilai sama, yang lebih baru di atas)
+        const row = { ...SAVINGS, id: (cloud && await fixedId(this.user.id + KEY)) || uid(), created_at: new Date().toISOString() };
+        if (cloud) {
+          row.owner_id = this.user.id;
+          const { error } = await this.sb.from('categories').upsert(row, { ignoreDuplicates: true }); if (error) throw error;
+        } else await local.put('categories', Object.assign(row, { sort: 8.5 }));
+        this.data.categories.unshift(row);
+      }
+      if (!cloud) return void await kv.set(KEY, true);
+      const { data, error } = await this.sb.from('profiles').select('planner').eq('id', this.user.id).maybeSingle(); if (error) throw error;
+      const planner = { ...(data?.planner || {}), [KEY]: true };
+      const r = await this.sb.from('profiles').update({ planner }).eq('id', this.user.id); if (r.error) throw r.error;
+      this.profile.planner = planner;
+    } catch (e) { console.warn('kategori tabungan', e); } // dicoba lagi saat aplikasi dibuka berikutnya
   },
   async refreshProfile() {
     const { data: p, error } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
