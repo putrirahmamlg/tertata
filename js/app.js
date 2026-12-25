@@ -25,7 +25,11 @@ const routes = {
 
 const view = () => document.getElementById('view');
 
+// Sebelum store.init selesai belum diketahui apakah pengguna sudah masuk. iPhone bisa mengirim hashchange saat
+// aplikasi baru dibuka; tanpa penjaga ini layar "Selamat datang" sempat tampil ke orang yang sudah punya akun.
+let ready = false;
 async function route(keepScroll = false) {
+  if (!ready) return;
   if (store.loadError) { document.body.classList.add('no-nav'); document.getElementById('topbar').innerHTML = '';
     view().innerHTML = `<div class="empty" style="padding-top:30vh"><div class="e">📶</div><p>Belum bisa menghubungkan ke akunmu. Aplikasi mencoba lagi otomatis.<br>Kamu tetap masuk dan catatanmu aman.</p><button class="btn" onclick="location.reload()">Coba lagi</button></div>`; return; }
   const y = window.scrollY;
@@ -80,7 +84,7 @@ window.addEventListener('hashchange', () => route());
   if (store.mode === 'local' && (store.expired || sessionStorage.getItem('login-habis'))) { sessionStorage.removeItem('login-habis');
     location.hash = '#/akun'; setTimeout(() => toast('Masa login berakhir. Masuk lagi ya, datamu aman di akun.'), 600); }
   applyTheme(store.profile?.theme);
-  route(); if (store.loadError) return;
+  ready = true; route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
   startRecurring();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
