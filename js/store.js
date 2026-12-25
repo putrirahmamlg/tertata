@@ -92,6 +92,7 @@ const listeners = new Set();
 const PROFILE_COLS = ['name', 'theme', 'home_widgets', 'onboarded', 'ibadah', 'planner'];
 const pending = new Map(); // 'tabel:id' → simpanan terakhir yang masih berjalan
 const lastSaved = new Map(); // 'tabel:id' → waktu selesai simpan
+const SNAP = 'salinan-akun'; let snapT;
 let profileJob = Promise.resolve(), profilePending = 0, profileAt = 0;
 const saveError = e => Object.assign(new Error(/fetch|network|load failed/i.test(e.message || '') ? 'Periksa koneksi internet' : e.message || String(e)), { saveFailed: true });
 export const store = {
@@ -104,8 +105,32 @@ export const store = {
   emit() { listeners.forEach(f => f(this)); },
 
   hasLogin() { try { return !!localStorage.getItem(`sb-${new URL(CONFIG.SUPABASE_URL).hostname.split('.')[0]}-auth-token`); } catch { return false; } },
+  /* ----- salinan terakhir di HP -----
+     Catatan akun disalin ke HP supaya aplikasi langsung tampil saat dibuka, sambil menyambung ke server.
+     Selama syncing = true salinan hanya untuk dilihat: simpanan dikirim per baris utuh, jadi mengubah
+     salinan lama bisa menimpa catatan yang lebih baru dari HP lain. */
+  syncing: false,
+  async showSnapshot() {
+    if (!this.cloudReady || /type=recovery/.test(location.hash + location.search)) return false;
+    try {
+      if (!this.hasLogin()) { await local.del('kv', SNAP); return false; } // sudah keluar: salinan ikut dihapus
+      const user = JSON.parse(localStorage.getItem(`sb-${new URL(CONFIG.SUPABASE_URL).hostname.split('.')[0]}-auth-token`))?.user;
+      const s = await kv.get(SNAP);
+      if (!s || !user?.id || s.uid !== user.id || !s.profile?.onboarded) return false;
+      Object.assign(this, { mode: 'cloud', user, profile: s.profile, household: s.household, partner: s.partner, data: { ...this.data, ...s.data }, syncing: true });
+      return true;
+    } catch (e) { console.warn('salinan', e); return false; }
+  },
+  async saveSnapshot() {
+    if (this.mode !== 'cloud' || this.syncing || this.loadError || this.leaving || !this.profile?.onboarded || !this.hasLogin()) return;
+    if (pending.size || profilePending) return this.queueSnapshot(); // tunggu sampai simpanan diterima server
+    try { await kv.set(SNAP, { uid: this.user.id, profile: this.profile, household: this.household, partner: this.partner, data: this.data }); } catch (e) { console.warn('salinan', e); }
+  },
+  queueSnapshot() { clearTimeout(snapT); snapT = setTimeout(() => this.saveSnapshot(), 1500); },
+  _writable() { if (this.syncing) throw saveError(new Error('Masih menyambungkan ke akunmu, coba sebentar lagi')); },
+
   async init() {
-    const had = this.cloudReady && this.hasLogin();
+    const had = this.cloudReady && this.hasLogin(); let entered = false;
     if (this.cloudReady) {
       try {
         // link reset kata sandi dari email membawa type=recovery; tandai sebelum Supabase membersihkan URL
@@ -114,13 +139,19 @@ export const store = {
         this.sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: proxyFetch } });
         const { data } = await this.sb.auth.getSession();
         // gagal memuat (sinyal putus) tidak boleh dianggap akun kosong: tampilkan layar "coba lagi"
-        if (data.session) try { await this.enterCloud(data.session.user); } catch (e) { console.warn(e); this.loadError = true; }
+        if (data.session) try { await this.enterCloud(data.session.user); entered = true; this.syncing = false; this.queueSnapshot(); this.on(() => this.queueSnapshot()); } catch (e) { console.warn(e); this.loadError = true; }
         this.sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') { if (!this.leaving) sessionStorage.setItem('login-habis', '1'); location.reload(); } if (ev === 'PASSWORD_RECOVERY') { this.recovery = true; location.hash = '#/sandi-baru'; } });
         if (this.recovery && data.session) location.hash = '#/sandi-baru';
       } catch (e) { console.warn('Cloud tidak tersedia, pakai mode lokal', e); }
     }
     // login masih tersimpan tapi belum bisa dipakai (sinyal putus, server sibuk): jangan tampilkan halaman masuk
-    if (this.mode === 'local' && had) { if (this.hasLogin()) this.loadError = true; else this.expired = true; }
+    if (!entered && had) {
+      if (this.hasLogin()) this.loadError = true;
+      else { // login benar-benar berakhir: salinan akun tidak boleh tetap tampil
+        this.expired = true;
+        if (this.syncing) { Object.assign(this, { mode: 'local', user: null, profile: null, household: null, partner: null, syncing: false }); await local.del('kv', SNAP).catch(() => {}); }
+      }
+    }
     if (this.mode === 'local') await this.loadLocal();
   },
 
@@ -139,8 +170,7 @@ export const store = {
   /* ----- cloud ----- */
   async enterCloud(user) {
     this.mode = 'cloud'; this.user = user;
-    await this.refreshProfile();
-    await this.loadCloud();
+    await Promise.all([this.refreshProfile(), this.loadCloud()]);
     if (!this.data.categories.some(c => c.owner_id === user.id)) {
       await this.sb.from('categories').insert(DEFAULT_CATEGORIES.map(c => ({ ...c, owner_id: user.id })));
       await this.sb.from('wallets').insert({ name: 'Dompet Pribadi', icon: '👛', type: 'personal', owner_id: user.id });
@@ -199,7 +229,7 @@ export const store = {
   },
   // dipanggil saat aplikasi dibuka lagi dari latar: perubahan yang terlewat selama HP tidur ikut terambil
   async refresh() {
-    if (this.mode !== 'cloud' || this.loadError || pending.size || profilePending) return;
+    if (this.mode !== 'cloud' || this.syncing || this.loadError || pending.size || profilePending) return;
     const pAt = profileAt; const { data: p } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
     if (p && !profilePending && pAt === profileAt) this.profile = { ...p, theme: p.theme || {} };
     const before = lastSaved.size + ':' + Math.max(0, ...lastSaved.values());
@@ -228,6 +258,7 @@ export const store = {
   // Data di layar berubah seketika, lalu dikirim ke server. Simpanan untuk baris yang sama antre berurutan
   // supaya yang lama tidak menimpa yang baru. Bila gagal, perubahan dibatalkan dan error dilempar.
   async save(table, row) {
+    this._writable();
     row = { ...row };
     if (!row.id) row.id = uid();
     if (!row.created_at) row.created_at = new Date().toISOString();
@@ -261,12 +292,14 @@ export const store = {
     if (error) throw error;
   },
   async remove(table, id) {
+    this._writable();
     if (this.mode === 'cloud') { const { error } = await this.sb.from(table).delete().eq('id', id); if (error) throw error; }
     else await local.del(table, id);
     this.data[table] = this.data[table].filter(r => r.id !== id); this.emit();
   },
   savePart(col, part) { return this.saveProfile({ [col]: { ...(this.profile?.[col] || {}), ...part } }, { col, part }); },
   async saveProfile(patch, merge) {
+    this._writable();
     const prev = this.profile; const mine = this.profile = { ...(prev || {}), ...patch };
     this.emit();
     // hanya kolom yang berubah yang dikirim, berurutan
