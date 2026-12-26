@@ -2,6 +2,7 @@ import { store, local } from '../store.js';
 import { isVoicePlus, voiceLimit, voiceUsedToday } from '../voice.js';
 import { esc, topbar, toast, confirmSheet } from '../ui.js';
 import { CONFIG } from '../config.js';
+import { plansHTML, bindPlans } from '../paywall.js';
 
 const needCloud = (root, what) => {
   if (!store.cloudReady) { root.innerHTML = `<div class="empty"><div class="e">☁️</div><p>${what} membutuhkan server cloud yang belum dikonfigurasi.<br><span class="small">(Pemilik aplikasi: isi SUPABASE_URL & SUPABASE_ANON_KEY di <code>js/config.js</code>)</span></p></div>`; return true; }
@@ -43,7 +44,7 @@ export async function renderAccount(root) {
       if (!email || password.length < 6) return toast('Email & kata sandi (min. 6) wajib diisi');
       btn.disabled = true; btn.textContent = 'Memproses…';
       const res = mode === 'login' ? await store.sb.auth.signInWithPassword({ email, password })
-        : await store.sb.auth.signUp({ email, password, options: { data: { name: root.querySelector('#nm').value.trim() } } });
+        : await store.sb.auth.signUp({ email, password, options: { data: { name: root.querySelector('#nm').value.trim(), ...(store.trialStart && store.trialStart !== 'lama' ? { trial_start: store.trialStart } : {}) } } });
       if (res.error) { btn.disabled = false; btn.textContent = mode === 'login' ? 'Masuk' : 'Daftar'; return toast(trAuth(res.error.message)); }
       if (!res.data.session) { root.innerHTML = `<div class="empty"><div class="e">📬</div><p>Cek email <b>${esc(email)}</b> untuk konfirmasi, lalu kembali dan masuk.</p></div>`; return; }
       await store.enterCloud(res.data.user); location.hash = '#/beranda'; location.reload();
@@ -72,7 +73,7 @@ export function renderNewPassword(root) {
 const trAuth = m => /invalid login/i.test(m) ? 'Email atau kata sandi salah' : /already registered/i.test(m) ? 'Email sudah terdaftar, silakan masuk' : m;
 
 async function importLocal(btn) {
-  btn.disabled = true; btn.textContent = 'Memindahkan…';
+  btn.disabled = true; btn.textContent = 'Memindahkan…'; store.importing = true;
   const lc = await local.all('categories'), lt = await local.all('transactions'), lg = await local.all('goals');
   const wallet = store.data.wallets.find(w => w.owner_id === store.user.id && w.type === 'personal');
   const mine = store.data.categories.filter(c => c.owner_id === store.user.id);
@@ -94,7 +95,7 @@ async function importLocal(btn) {
       await store.save(t, row); await local.del(t, x.id);
     }
     toast('Data berhasil dipindahkan 🎉'); location.reload();
-  } catch (e) { toast('Gagal: ' + e.message); btn.disabled = false; btn.textContent = 'Coba lagi'; }
+  } catch (e) { toast('Gagal: ' + e.message); btn.disabled = false; btn.textContent = 'Coba lagi'; store.importing = false; }
 }
 
 export function renderCouple(root) {
@@ -130,16 +131,18 @@ async function reload() { await store.refreshProfile(); await store.loadCloud();
 
 export function renderLicense(root) {
   topbar('Lisensi & Scan AI', { back: true });
-  if (needCloud(root, 'Aktivasi lisensi')) return;
-  const p = store.profile;
+  if (!store.cloudReady) return needCloud(root, 'Aktivasi lisensi');
+  const p = store.profile || {};
   if (store.isPremium()) {
-    root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Pro' : 'Lifetime'}</div>
+    root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Paket bulanan' : 'Lifetime'}</div>
       <div class="sub">${p.plan_expires_at ? 'Aktif sampai ' + new Date(p.plan_expires_at).toLocaleDateString('id-ID') : 'Aktif selamanya, terima kasih sudah mendukung!'}</div></div>
       <div class="card"><b>Kuota Scan AI</b><p class="small muted" style="margin:4px 0 0">${p.scan_month === new Date().toISOString().slice(0, 7) ? p.scan_count : 0} / ${CONFIG.AI_SCAN_QUOTA} scan bulan ini. Kuota diperbarui tiap awal bulan.</p></div>
       <div class="card"><b>🎙 Catat pakai suara</b><p class="small muted" style="margin:4px 0 0">${voiceUsedToday()} / ${voiceLimit()} rekaman hari ini.
         ${isVoicePlus() ? `Suara+ aktif sampai ${new Date(p.voice_plus_until).toLocaleDateString('id-ID')}.` : `Mau ${CONFIG.VOICE_PLUS_QUOTA}x sehari? <a href="${CONFIG.VOICE_PLUS_URL}" target="_blank" rel="noopener">Ambil Suara+ →</a>`}</p>
         <div class="row" style="gap:8px;margin-top:10px"><input class="input grow" id="vcode" placeholder="Kode Suara+" style="text-transform:uppercase;margin:0"/><button class="btn sm" data-vgo>Aktifkan</button></div></div>
-      <a class="btn block" href="#/bonus">🎁 Buka bonus pembeli</a>`;
+      ${p.plan_expires_at ? `<div class="card"><b>Perpanjang atau pindah ke seumur hidup</b>${plansHTML()}<label class="f">Kode baru</label><input class="input" id="code" placeholder="Tempel kode dari email" style="text-transform:uppercase"/><button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>` : ''}
+      <a class="btn block" style="margin-top:12px" href="#/bonus">🎁 Buka bonus pembeli</a>`;
+    bindPlans(root); bindCode(root);
     root.querySelector('[data-vgo]').onclick = async () => {
       const code = root.querySelector('#vcode').value.trim().toUpperCase(); if (!code) return;
       const { error } = await store.sb.rpc('redeem_license', { p_code: code });
@@ -148,12 +151,19 @@ export function renderLicense(root) {
     };
     return;
   }
-  root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">
-      <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul>
-      ${CONFIG.BUY_URL ? `<a class="btn block" href="${CONFIG.BUY_URL}" target="_blank">Beli lisensi</a>` : ''}</div>
-    <div class="card"><b>Sudah punya kode lisensi?</b><input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
-      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>`;
-  root.querySelector('[data-go]').onclick = async () => {
+  const a = store.access();
+  const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat.' : '';
+  const cloud = store.mode === 'cloud';
+  root.innerHTML = `<div class="card tint"><h2>Pilih paket Tertata</h2>${status ? `<p class="small" style="margin:4px 0 0">${status}</p>` : ''}
+      <ul class="small" style="padding-left:18px;margin:10px 0 0"><li>Keuangan, planner, dan diary terbuka penuh selama paket aktif</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
+      ${plansHTML()}<p class="small muted" style="margin:10px 0 0">Setelah bayar, kode lisensi dikirim ke emailmu.</p></div>
+    <div class="card"><b>Sudah punya kode lisensi?</b>${cloud ? `<input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
+      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button>` : `<p class="small muted" style="margin:4px 0 10px">Masuk atau daftar dulu, lalu masukkan kodenya. Catatan di HP ini bisa dipindahkan ke akunmu.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>`}</div>`;
+  bindPlans(root); bindCode(root);
+}
+function bindCode(root) {
+  const go = root.querySelector('[data-go]'); if (!go) return;
+  go.onclick = async () => {
     const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
     const { error } = await store.sb.rpc('redeem_license', { p_code: code });
     if (error) return toast(error.message);

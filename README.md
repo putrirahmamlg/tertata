@@ -76,6 +76,8 @@ Setelah online, pembeli membuka link di HP, lalu memilih menu browser → **Tamb
 
 **Pindah ke langganan nanti:** buat kode dengan `plan = 'pro'` dan `duration_days = 30`. Masa aktif otomatis bertambah setiap kode baru dimasukkan. Pembeli lifetime lama tidak terpengaruh.
 
+**Coba gratis 14 hari:** jalankan `supabase/migration-coba-gratis.sql`, lalu deploy ulang `scan-receipt` dan `voice-entry`. Akun baru mendapat `trial_until`; akun lama (kosong) tidak pernah dikunci. Setelah habis, keuangan/planner/diary hanya bisa dilihat, ibadah tetap terbuka. Pratinjau keadaan habis: tambahkan `?coba=habis` (tidak berlaku di domain utama).
+
 ---
 
 ## Struktur

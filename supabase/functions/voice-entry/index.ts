@@ -46,9 +46,10 @@ Deno.serve(async (req) => {
     uid = user.id;
 
     admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
-    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, voice_plus_until').eq('id', uid).single();
+    const { data: p } = await admin.from('profiles').select('*').eq('id', uid).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
-    if (!premium) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
+    const trial = !premium && !!p?.trial_until && new Date(p.trial_until) > new Date();
+    if (!premium && !trial) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
 
     const body = await req.json();
     const audio = String(body.audio ?? ''), mime = String(body.mime ?? 'audio/wav');

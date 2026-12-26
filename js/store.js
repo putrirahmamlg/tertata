@@ -94,6 +94,7 @@ const pending = new Map(); // 'tabel:id' → simpanan terakhir yang masih berjal
 const lastSaved = new Map(); // 'tabel:id' → waktu selesai simpan
 let profileJob = Promise.resolve(), profilePending = 0, profileAt = 0;
 const saveError = e => Object.assign(new Error(/fetch|network|load failed/i.test(e.message || '') ? 'Periksa koneksi internet' : e.message || String(e)), { saveFailed: true });
+const active = p => !!p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
 export const store = {
   mode: 'local', sb: null, user: null,
   profile: null, household: null, partner: null,
@@ -127,6 +128,9 @@ export const store = {
   /* ----- lokal ----- */
   async loadLocal() {
     this.profile = (await kv.get('profile')) || null;
+    this.trialStart = await kv.get('trial_start');
+    // pengguna tanpa akun yang sudah ada sebelum masa coba diberlakukan tidak dikunci
+    if (!this.trialStart && this.profile?.onboarded) await kv.set('trial_start', this.trialStart = 'lama');
     for (const t of TABLES) this.data[t] = await local.all(t);
     if (!this.data.categories.length) {
       for (const c of DEFAULT_CATEGORIES) await local.put('categories', { id: uid(), ...c });
@@ -180,7 +184,7 @@ export const store = {
     if (p?.household_id) {
       const { data: h } = await this.sb.from('households').select('*').eq('id', p.household_id).maybeSingle();
       this.household = h;
-      const { data: mem } = await this.sb.from('profiles').select('id,name').eq('household_id', p.household_id).neq('id', this.user.id);
+      const { data: mem } = await this.sb.from('profiles').select('id,name,plan,plan_expires_at').eq('household_id', p.household_id).neq('id', this.user.id);
       this.partner = mem?.[0] || null;
     }
   },
@@ -228,6 +232,7 @@ export const store = {
   // Data di layar berubah seketika, lalu dikirim ke server. Simpanan untuk baris yang sama antre berurutan
   // supaya yang lama tidak menimpa yang baru. Bila gagal, perubahan dibatalkan dan error dilempar.
   async save(table, row) {
+    this._guard(table);
     row = { ...row };
     if (!row.id) row.id = uid();
     if (!row.created_at) row.created_at = new Date().toISOString();
@@ -267,6 +272,7 @@ export const store = {
   },
   savePart(col, part) { return this.saveProfile({ [col]: { ...(this.profile?.[col] || {}), ...part } }, { col, part }); },
   async saveProfile(patch, merge) {
+    if (this.mode === 'local' && patch.onboarded && !this.trialStart) await kv.set('trial_start', this.trialStart = new Date().toISOString());
     const prev = this.profile; const mine = this.profile = { ...(prev || {}), ...patch };
     this.emit();
     // hanya kolom yang berubah yang dikirim, berurutan
@@ -285,6 +291,7 @@ export const store = {
 
   /* ----- foto nota ----- */
   async saveReceipt(dataUrl) {
+    this._guard();
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
       const folder = this.profile?.household_id || this.user.id;
@@ -302,10 +309,31 @@ export const store = {
     return viaProxy(data?.signedUrl) || null;
   },
 
-  /* ----- status lisensi ----- */
+  /* ----- status lisensi & masa coba -----
+     premium : punya lisensi (seumur hidup atau bulanan yang masih aktif)
+     partner : pasangannya punya lisensi, jadi tidak pernah terkunci
+     lama    : sudah memakai Tertata sebelum ada masa coba, tidak dikunci
+     trial   : masih masa coba · locked : masa coba / paket bulanan sudah habis */
+  access() {
+    const p = this.profile || {}, now = Date.now(), at = v => { const until = new Date(v); return { until, days: Math.max(0, Math.ceil((until - now) / 864e5)) }; };
+    // khusus pratinjau: ?coba=habis memperlihatkan keadaan setelah masa coba selesai
+    if (location.hostname !== 'tertata-nine.vercel.app' && new URLSearchParams(location.search).get('coba') === 'habis') return { state: 'locked', why: 'coba' };
+    if (this.isPremium()) return { state: 'premium', ...(p.plan_expires_at ? at(p.plan_expires_at) : {}) };
+    if (this.mode === 'cloud' && active(this.partner)) return { state: 'partner' };
+    const end = this.mode === 'cloud' ? p.trial_until : this.trialStart && this.trialStart !== 'lama' ? new Date(+new Date(this.trialStart) + CONFIG.TRIAL_DAYS * 864e5) : null;
+    if (!end) return { state: 'lama' };
+    const e = at(end); return e.until > now ? { state: 'trial', ...e } : { state: 'locked', why: p.plan === 'pro' ? 'bulanan' : 'coba', ...e };
+  },
+  locked() { return this.access().state === 'locked'; },
+  // dipanggil sebelum membuka formulir: true = terkunci dan pilihan paket sudah ditampilkan
+  blocked() { if (!this.locked()) return false; window.dispatchEvent(new Event('akses-terkunci')); return true; },
+  // scan AI & catat suara: pemegang lisensi, atau akun yang masih masa coba
+  aiAllowed() { return this.mode === 'cloud' && (this.isPremium() || !!this.profile?.trial_until && new Date(this.profile.trial_until) > new Date()); },
+  _guard(table) {
+    if (table === 'ibadah_logs' || this.importing || !this.blocked()) return;
+    setTimeout(() => this.emit()); throw Object.assign(new Error('Masa coba sudah selesai'), { locked: true });
+  },
   isPremium() {
-    const p = this.profile; if (!p) return false;
-    if (!['lifetime', 'pro'].includes(p.plan)) return false;
-    return !p.plan_expires_at || new Date(p.plan_expires_at) > new Date();
+    return active(this.profile);
   },
 };

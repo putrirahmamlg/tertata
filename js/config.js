@@ -10,7 +10,12 @@ export const CONFIG = {
   // Publishable key (pengganti anon key lama yang dihentikan Supabase awal 2027). Aman dilihat publik; data dijaga RLS.
   SUPABASE_ANON_KEY: 'sb_publishable_FUY7jJg0E1xWa2gelvqpXw_veNAfWea',
   // Link tempat pembeli membeli lisensi (misal halaman OrderHero / Scalev kamu)
-  BUY_URL: '',
+  BUY_URL: 'https://pu3digital.orderhero.id/form/tertata?utm_source=aplikasi&utm_campaign=coba-gratis&utm_content=lifetime',
+  // Link paket 1 bulan (diisi setelah form bulanannya dibuat)
+  BUY_MONTHLY_URL: '',
+  PRICE_LIFETIME: 'Rp99.000', PRICE_MONTHLY: 'Rp20.000',
+  // Lama coba gratis tanpa akun. Untuk akun, batasnya ditentukan server (profiles.trial_until).
+  TRIAL_DAYS: 14, TRIAL_SCAN_QUOTA: 10,
   // Kuota scan AI per bulan untuk pemegang lisensi
   AI_SCAN_QUOTA: 50,
   // Kuota catat suara per hari (dihitung di server; angka ini hanya untuk tampilan)

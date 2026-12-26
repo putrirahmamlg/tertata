@@ -125,6 +125,7 @@ function yearRecap() {
 
 /* ---------- Transfer antar dompet ---------- */
 export function openTransferForm(pre = {}) {
+  if (store.blocked()) return;
   const ws = store.data.wallets;
   if (ws.length < 2) return sheet(`<h2>Transfer antar dompet</h2><p class="muted">Buat minimal 2 dompet dulu (mis. Tunai & BCA), lalu pindahkan uang di antaranya tanpa tercatat sebagai pemasukan atau pengeluaran.</p><a class="btn block" href="#/dompet" style="margin-top:12px">＋ Tambah dompet</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
   const richest = [...ws].sort((a, b) => walletsTotal(b.id) - walletsTotal(a.id))[0];
@@ -157,6 +158,7 @@ export function openTransferForm(pre = {}) {
 
 /* ---------- Form transaksi (manual & hasil scan) ---------- */
 export function openTxForm(pre = {}, { onSaved } = {}) {
+  if (store.blocked()) return;
   const t = { type: 'expense', amount: 0, date: todayISO(), wallet_id: fState.wallet !== 'all' ? fState.wallet : store.data.wallets[0]?.id, ...pre };
   const draw = (el, close) => {
     const cats = myCategories(t.type);

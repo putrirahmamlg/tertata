@@ -31,11 +31,12 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: 'Silakan login dulu' }, 401);
 
     const admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
-    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, scan_month, scan_count').eq('id', user.id).single();
+    const { data: p } = await admin.from('profiles').select('*').eq('id', user.id).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
-    if (!premium) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
+    const trial = !premium && !!p?.trial_until && new Date(p.trial_until) > new Date();
+    if (!premium && !trial) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
 
-    const quota = Number(Deno.env.get('AI_SCAN_QUOTA') ?? 50);
+    const quota = trial ? Number(Deno.env.get('TRIAL_SCAN_QUOTA') ?? 10) : Number(Deno.env.get('AI_SCAN_QUOTA') ?? 50);
     const month = new Date().toISOString().slice(0, 7);
     const used = p.scan_month === month ? p.scan_count : 0;
     if (used >= quota) return json({ error: `Kuota scan AI bulan ini (${quota}) sudah habis` }, 429);

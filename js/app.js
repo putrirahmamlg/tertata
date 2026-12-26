@@ -10,6 +10,7 @@ import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings
 import { renderAccount, renderCouple, renderLicense, renderBonus, renderNewPassword } from './views/account.js';
 import { renderReminders } from './views/reminders.js';
 import { start as startReminders } from './reminders.js';
+import { paywall } from './paywall.js';
 import { renderSoon } from './views/soon.js';
 import { renderIbadah } from './views/ibadah.js';
 import { renderPlanner } from './views/planner.js';
@@ -59,7 +60,8 @@ store.on(() => { applyTheme(store.profile?.theme); refreshView(); });
 window.addEventListener('sheet-closed', () => { if (waiting) refreshView(); });
 document.addEventListener('focusout', () => { if (waiting) refreshView(250); });
 // simpanan yang gagal selalu diberitahukan
-window.addEventListener('unhandledrejection', e => { if (e.reason?.saveFailed) toast('⚠️ Belum tersimpan. ' + e.reason.message); });
+window.addEventListener('akses-terkunci', paywall);
+window.addEventListener('unhandledrejection', e => { if (e.reason?.locked) return e.preventDefault(); if (e.reason?.saveFailed) toast('⚠️ Belum tersimpan. ' + e.reason.message); });
 // kembali dari latar belakang: ambil perubahan yang terlewat, dan segarkan layar bila hari sudah berganti
 let hiddenAt = 0, day = todayISO();
 document.addEventListener('visibilitychange', () => {

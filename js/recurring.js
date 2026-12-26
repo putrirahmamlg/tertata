@@ -29,7 +29,7 @@ export async function skipRecurring(t) {
 
 let running = false;
 export async function runRecurring() {
-  if (running || !store.profile?.onboarded) return 0; running = true; let made = 0;
+  if (running || !store.profile?.onboarded || store.locked()) return 0; running = true; let made = 0;
   try {
     const today = todayISO();
     for (const r of rules()) {

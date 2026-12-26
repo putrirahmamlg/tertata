@@ -1,4 +1,4 @@
-import { store, local } from '../store.js';
+import { store, local, kv } from '../store.js';
 import { THEMES, FONTS, PATTERNS, applyTheme } from '../themes.js';
 import { esc, topbar, toast, sheet, confirmSheet, todayISO } from '../ui.js';
 import { WIDGETS, DEFAULT_WIDGETS } from './home.js';
@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 export function renderSettings(root) {
   topbar('Pengaturan');
   const p = store.profile || {};
-  const plan = store.isPremium() ? (p.plan_expires_at ? 'Pro' : 'Lifetime ✨') : 'Gratis';
+  const plan = store.isPremium() ? (p.plan_expires_at ? 'Bulanan' : 'Lifetime ✨') : ({ trial: 'Coba gratis', locked: 'Masa coba selesai' })[store.access().state] || 'Gratis';
   const row = (href, ico, t, sub = '') => `<a class="item" href="${href}" style="text-decoration:none;color:inherit"><div class="ico">${ico}</div><div class="grow"><b>${t}</b>${sub ? `<div class="small muted">${sub}</div>` : ''}</div><span class="muted">›</span></a>`;
   root.innerHTML = `
     <div class="card row"><div class="ico" style="width:52px;height:52px;font-size:1.5rem;background:var(--accent);color:var(--on-accent)">${esc((p.name || '?')[0].toUpperCase())}</div>
@@ -33,6 +33,7 @@ export function renderSettings(root) {
   root.querySelector('[data-reset]')?.addEventListener('click', async () => {
     if (!(await confirmSheet('Hapus semua data di HP ini? Tidak bisa dibatalkan.'))) return;
     for (const t of ['wallets', 'categories', 'transactions', 'goals', 'ibadah_logs', 'planner_pages', 'receipts', 'kv']) await local.clear(t);
+    if (store.trialStart) await kv.set('trial_start', store.trialStart); // masa coba tidak terulang
     location.hash = ''; location.reload();
   });
 }

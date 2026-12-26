@@ -57,9 +57,10 @@ function markUsed(left, limit = voiceLimit()) { store.profile = { ...(store.prof
 
 /* ---------- tampilan ---------- */
 export function openVoiceEntry() {
-  if (store.mode !== 'cloud' || !store.isPremium()) {
-    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. Fitur ini khusus pemegang lisensi.</p>
-      <a class="btn block" href="#/lisensi" style="margin-top:12px">✨ Aktifkan lisensi</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
+  if (store.blocked()) return;
+  if (!store.aiAllowed()) {
+    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. ${store.mode === 'cloud' ? 'Fitur ini khusus pemegang lisensi.' : 'Fitur ini butuh akun.'}</p>
+      <a class="btn block" href="#/${store.mode === 'cloud' ? 'lisensi' : 'akun'}" style="margin-top:12px">${store.mode === 'cloud' ? '✨ Aktifkan lisensi' : 'Masuk / Daftar akun'}</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Browser ini belum mendukung rekam suara. Coba buka Tertata lewat Chrome (Android) atau Safari (iPhone) versi terbaru.</p>`);

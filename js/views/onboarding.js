@@ -14,8 +14,8 @@ export function renderOnboarding(root) {
         <p class="muted">Planner, keuangan, dan ibadah dalam satu aplikasi yang tampilannya mengikuti kepribadianmu.</p>
         <div style="margin-top:auto" class="stack">
           <a class="btn block" href="#/akun">Masuk / Daftar akun</a>
-          <button class="btn ghost block" data-local>Coba dulu tanpa akun</button>
-          <p class="small muted center">Akun dibutuhkan untuk mode pasangan, sinkron antar-HP, dan scan nota AI.</p>
+          <button class="btn ghost block" data-local>Coba gratis ${CONFIG.TRIAL_DAYS} hari tanpa daftar</button>
+          <p class="small muted center">Sudah beli? Pilih Masuk / Daftar akun. Akun juga dibutuhkan untuk mode pasangan, sinkron antar-HP, dan scan nota AI.</p>
         </div>`;
     } else if (st.step === 1) {
       h = `${dots()}<div style="font-size:3rem">👋</div><h1 style="margin-top:10px">Hai! Boleh kenalan?</h1>

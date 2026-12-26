@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth, walletsTotal } from '../calc.js';
+import { accessCard } from '../paywall.js';
 import { txRow } from './finance.js';
 import { getPage as getPlan, savePage as savePlan, dayKey, upcomingYearly, onThisDay, DIARY_TAGS } from '../planner.js';
 import { todayISO } from '../ui.js';
@@ -60,7 +61,7 @@ export function renderHome(root) {
       <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
   };
   const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
-  root.innerHTML = order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
+  root.innerHTML = accessCard() + order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
     `<p class="center" style="margin-top:22px"><a class="small" href="#/widget">✏️ Atur tampilan beranda</a></p>`;
   root.querySelectorAll('[data-hck]').forEach(b => b.onclick = async () => { const pg = getPlan(dayKey(todayISO())); pg.tasks[+b.dataset.hck].done = true; await savePlan(pg); });
   const np = root.querySelector('#np');

@@ -7,11 +7,11 @@ import { openVoiceEntry } from '../voice.js';
 
 export function renderScan(root) {
   topbar('Scan Nota');
-  const ai = store.mode === 'cloud' && store.isPremium();
+  const ai = store.aiAllowed();
   root.innerHTML = `
     <div class="card tint row" style="gap:12px"><div style="font-size:1.6rem">${ai ? '✨' : '📴'}</div>
       <div class="grow small">${ai ? '<b>Scan AI aktif</b><br>Toko, tanggal, total & rincian item terbaca otomatis.' : '<b>Mode OCR offline</b><br>Gratis, cocok untuk struk yang jelas. Total & tanggal terbaca otomatis, rincian item kadang meleset.'}</div></div>
-    ${!ai ? `<a class="small" href="#/lisensi" style="display:block;margin:8px 4px 0">✨ Aktifkan Scan AI yang lebih akurat →</a>` : ''}
+    ${!ai ? `<a class="small" href="#/${store.mode === 'cloud' ? 'lisensi' : 'akun'}" style="display:block;margin:8px 4px 0">✨ Aktifkan Scan AI yang lebih akurat →</a>` : ''}
     <div id="stage" style="margin-top:14px">
       <div class="scan-drop"><div class="e">🧾</div><h2>Foto notamu</h2><p class="muted small">Letakkan struk di permukaan rata dan terang, pastikan semua tulisan masuk frame.</p>
         <div class="grid2" style="margin-top:14px">
@@ -25,6 +25,7 @@ export function renderScan(root) {
   root.querySelectorAll('[data-file]').forEach(inp => inp.onchange = e => e.target.files[0] && process(e.target.files[0]));
 
   async function process(file) {
+    if (store.blocked()) return;
     const stage = root.querySelector('#stage');
     let dataUrl; try { dataUrl = await compressImage(file); } catch { return toast('Foto tidak bisa dibaca. Coba foto ulang atau pilih JPG/PNG.'); }
     stage.innerHTML = `<img class="preview" src="${dataUrl}" alt="Nota"/><div class="card center" style="margin-top:12px"><div class="loader"></div>
