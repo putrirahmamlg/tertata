@@ -48,6 +48,8 @@ Deno.serve(async (req) => {
     admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
     const { data: p } = await admin.from('profiles').select('*').eq('id', uid).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
+    // Hanya akun dari jalur coba gratis (trial_until terisi) yang dapat jatah harian; akun lain tetap seperti semula
+    if (!premium && !p?.trial_until) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
 
     const body = await req.json();
     const audio = String(body.audio ?? ''), mime = String(body.mime ?? 'audio/wav');

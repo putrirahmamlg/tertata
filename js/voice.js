@@ -61,9 +61,10 @@ export function openVoiceEntry() {
   const gratis = !store.isPremium() && !isVoicePlus();
   if (!store.aiAllowed() && store.blocked()) return;
   if (store.aiAllowed() && gratis && !quotaLeftLocal()) return paywall('suara');
+  const daftar = store.jalurCoba() && store.mode !== 'cloud';
   if (!store.aiAllowed()) {
-    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. ${store.mode === 'cloud' ? 'Fitur ini khusus pemegang lisensi.' : 'Daftar akun gratis untuk mencobanya.'}</p>
-      <a class="btn block" href="#/${store.mode === 'cloud' ? 'lisensi' : 'akun'}" style="margin-top:12px">${store.mode === 'cloud' ? '✨ Aktifkan lisensi' : 'Masuk / Daftar akun'}</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
+    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. ${daftar ? 'Daftar akun gratis untuk mencobanya.' : 'Fitur ini khusus pemegang lisensi.'}</p>
+      <a class="btn block" href="#/${daftar ? 'akun' : 'lisensi'}" style="margin-top:12px">${daftar ? 'Masuk / Daftar akun' : '✨ Aktifkan lisensi'}</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Browser ini belum mendukung rekam suara. Coba buka Tertata lewat Chrome (Android) atau Safari (iPhone) versi terbaru.</p>`);

@@ -5,14 +5,16 @@
 alter table public.profiles add column if not exists trial_until timestamptz;
 -- (kolom ini tidak masuk daftar "grant update", jadi tidak bisa diubah pengguna)
 
--- Akun baru mendapat 14 hari. Bila sebelumnya sudah mencoba tanpa akun, dihitung sejak mulai mencoba.
+-- Hanya pendaftar dari jalur coba gratis (membawa trial_start) yang mendapat batas 14 hari, dihitung sejak mulai mencoba.
+-- Pendaftar lain, termasuk pembeli dari iklan, trial_until-nya tetap kosong seperti akun lama.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare v_start timestamptz := now();
+declare v_start timestamptz;
 begin
   begin
-    v_start := least(now(), coalesce((new.raw_user_meta_data->>'trial_start')::timestamptz, now()));
-  exception when others then v_start := now(); -- isian aneh tidak boleh menggagalkan pendaftaran
+    v_start := least(now(), (new.raw_user_meta_data->>'trial_start')::timestamptz);
+    if new.raw_user_meta_data->>'trial_start' is null then v_start := null; end if; -- least() mengabaikan null
+  exception when others then v_start := null; -- isian aneh tidak boleh menggagalkan pendaftaran
   end;
   insert into public.profiles (id, name, trial_until)
   values (new.id, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)), v_start + interval '14 days')

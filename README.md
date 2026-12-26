@@ -76,7 +76,7 @@ Setelah online, pembeli membuka link di HP, lalu memilih menu browser → **Tamb
 
 **Pindah ke langganan nanti:** buat kode dengan `plan = 'pro'` dan `duration_days = 30`. Masa aktif otomatis bertambah setiap kode baru dimasukkan. Pembeli lifetime lama tidak terpengaruh.
 
-**Coba gratis 14 hari:** jalankan `supabase/migration-coba-gratis.sql`, deploy ulang `scan-receipt` dan `voice-entry`, baru tayangkan aplikasinya. Akun tanpa lisensi mendapat 1 scan AI + 1 catat suara per hari (`FREE_AI_DAILY`). Akun baru mendapat `trial_until`; akun lama (kosong) tidak pernah dikunci. Setelah habis, keuangan/planner/diary hanya bisa dilihat, ibadah tetap terbuka. Pratinjau keadaan habis: tambahkan `?coba=habis` (tidak berlaku di domain utama).
+**Coba gratis 14 hari:** jalankan `supabase/migration-coba-gratis.sql`, deploy ulang `scan-receipt` dan `voice-entry`, baru tayangkan aplikasinya. Akun jalur coba mendapat 1 scan AI + 1 catat suara per hari (`FREE_AI_DAILY`). Hanya berlaku untuk orang baru yang masuk lewat link `/?coba=gratis`. Akun lama, pembeli, dan pengguna dari iklan (`trial_until` kosong) tidak tersentuh. Setelah habis, keuangan/planner/diary hanya bisa dilihat, ibadah tetap terbuka. Pratinjau keadaan habis: tambahkan `?coba=habis` (tidak berlaku di domain utama).
 
 ---
 

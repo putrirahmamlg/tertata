@@ -13,7 +13,7 @@ export const plansHTML = () => `<div class="grid2 plans" style="align-items:stre
 
 export function bindPlans(el) {
   el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
-    const url = b.dataset.buy === 'lifetime' ? CONFIG.BUY_URL : CONFIG.BUY_MONTHLY_URL;
+    const url = b.dataset.buy === 'lifetime' ? CONFIG.BUY_TRIAL_URL : CONFIG.BUY_MONTHLY_URL;
     url ? window.open(url, '_blank', 'noopener') : toast('Link pembelian paket ini belum dipasang');
   });
 }

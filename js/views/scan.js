@@ -17,7 +17,7 @@ export function renderScan(root) {
   root.innerHTML = `
     <div class="card tint row" style="gap:12px"><div style="font-size:1.6rem">${ai ? '✨' : '📴'}</div>
       <div class="grow small">${ai ? `<b>${gratis ? `Scan AI gratis: sisa ${freeLeft()} hari ini` : 'Scan AI aktif'}</b><br>Toko, tanggal, total & rincian item terbaca otomatis.` : '<b>Mode OCR offline</b><br>Gratis, cocok untuk struk yang jelas. Total & tanggal terbaca otomatis, rincian item kadang meleset.'}</div></div>
-    ${!ai ? `<a class="small" href="#/${store.mode === 'cloud' ? 'lisensi' : 'akun'}" style="display:block;margin:8px 4px 0">✨ ${store.mode === 'cloud' ? 'Aktifkan Scan AI yang lebih akurat' : 'Daftar akun gratis untuk Scan AI yang lebih akurat'} →</a>` : ''}
+    ${!ai ? `<a class="small" href="#/${store.jalurCoba() && store.mode !== 'cloud' ? 'akun' : 'lisensi'}" style="display:block;margin:8px 4px 0">✨ ${store.jalurCoba() && store.mode !== 'cloud' ? 'Daftar akun gratis untuk Scan AI yang lebih akurat' : 'Aktifkan Scan AI yang lebih akurat'} →</a>` : ''}
     <div id="stage" style="margin-top:14px">
       <div class="scan-drop"><div class="e">🧾</div><h2>Foto notamu</h2><p class="muted small">Letakkan struk di permukaan rata dan terang, pastikan semua tulisan masuk frame.</p>
         <div class="grid2" style="margin-top:14px">

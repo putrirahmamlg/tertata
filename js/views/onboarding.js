@@ -13,9 +13,9 @@ export function renderOnboarding(root) {
       h = `<div style="font-size:3.4rem">🌸</div><h1 style="margin-top:12px">Selamat datang di ${CONFIG.APP_NAME}</h1>
         <p class="muted">Planner, keuangan, dan ibadah dalam satu aplikasi yang tampilannya mengikuti kepribadianmu.</p>
         <div style="margin-top:auto" class="stack">
-          <a class="btn block" href="#/akun">Masuk / Daftar akun</a>
-          <button class="btn ghost block" data-local>Coba gratis ${CONFIG.TRIAL_DAYS} hari tanpa daftar</button>
-          <p class="small muted center">Sudah beli? Pilih Masuk / Daftar akun. Akun juga dibutuhkan untuk mode pasangan, sinkron antar-HP, dan scan nota AI.</p>
+          <a class="btn ${store.organik ? 'ghost ' : ''}block" ${store.organik ? 'style="order:2"' : ''} href="#/akun">Masuk / Daftar akun</a>
+          <button class="btn ${store.organik ? '' : 'ghost '}block" data-local>${store.organik ? `Coba gratis ${CONFIG.TRIAL_DAYS} hari tanpa daftar` : 'Coba dulu tanpa akun'}</button>
+          <p class="small muted center" ${store.organik ? 'style="order:3"' : ''}>Akun dibutuhkan untuk mode pasangan, sinkron antar-HP, dan scan nota AI.</p>
         </div>`;
     } else if (st.step === 1) {
       h = `${dots()}<div style="font-size:3rem">👋</div><h1 style="margin-top:10px">Hai! Boleh kenalan?</h1>

@@ -44,7 +44,7 @@ export async function renderAccount(root) {
       if (!email || password.length < 6) return toast('Email & kata sandi (min. 6) wajib diisi');
       btn.disabled = true; btn.textContent = 'Memproses…';
       const res = mode === 'login' ? await store.sb.auth.signInWithPassword({ email, password })
-        : await store.sb.auth.signUp({ email, password, options: { data: { name: root.querySelector('#nm').value.trim(), ...(store.trialStart && store.trialStart !== 'lama' ? { trial_start: store.trialStart } : {}) } } });
+        : await store.sb.auth.signUp({ email, password, options: { data: { name: root.querySelector('#nm').value.trim(), ...(store.organik ? { trial_start: store.trialStart || new Date().toISOString() } : {}) } } });
       if (res.error) { btn.disabled = false; btn.textContent = mode === 'login' ? 'Masuk' : 'Daftar'; return toast(trAuth(res.error.message)); }
       if (!res.data.session) { root.innerHTML = `<div class="empty"><div class="e">📬</div><p>Cek email <b>${esc(email)}</b> untuk konfirmasi, lalu kembali dan masuk.</p></div>`; return; }
       await store.enterCloud(res.data.user); location.hash = '#/beranda'; location.reload();
@@ -131,7 +131,7 @@ async function reload() { await store.refreshProfile(); await store.loadCloud();
 
 export function renderLicense(root) {
   topbar('Lisensi & Scan AI', { back: true });
-  if (!store.cloudReady) return needCloud(root, 'Aktivasi lisensi');
+  if (!store.jalurCoba() && needCloud(root, 'Aktivasi lisensi')) return;
   const p = store.profile || {};
   if (store.isPremium()) {
     root.innerHTML = `<div class="hero center"><div style="font-size:2.4rem">✨</div><div class="big">${p.plan_expires_at ? 'Paket bulanan' : 'Lifetime'}</div>
@@ -151,6 +151,15 @@ export function renderLicense(root) {
     };
     return;
   }
+  if (store.jalurCoba()) return renderPlans(root);
+  root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">
+      <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul></div>
+    <div class="card"><b>Sudah punya kode lisensi?</b><input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
+      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>
+    ${CONFIG.BUY_URL ? `<div class="card"><b>Belum punya kode?</b><p class="small muted" style="margin:4px 0 10px">Sekali bayar, tanpa biaya bulanan. Kode lisensi dikirim ke emailmu.</p><a class="btn line block" href="${CONFIG.BUY_URL}" target="_blank" rel="noopener">Beli lisensi</a></div>` : ''}`;
+  bindCode(root);
+}
+function renderPlans(root) {
   const a = store.access();
   const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat. Scan AI dan catat suara gratis 1x sehari tetap ada untuk pemilik akun.' : '';
   const cloud = store.mode === 'cloud';

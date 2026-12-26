@@ -35,6 +35,9 @@ Deno.serve(async (req) => {
     const { data: p } = await admin.from('profiles').select('*').eq('id', user.id).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
 
+    // Hanya akun dari jalur coba gratis (trial_until terisi) yang dapat jatah harian; akun lain tetap seperti semula
+    if (!premium && !p?.trial_until) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
+
     const quota = Number(Deno.env.get('AI_SCAN_QUOTA') ?? 50);
     const month = new Date().toISOString().slice(0, 7);
     const used = p?.scan_month === month ? p.scan_count : 0;
