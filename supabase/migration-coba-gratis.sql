@@ -20,6 +20,28 @@ begin
   return new;
 end $$;
 
+-- Jatah gratis scan AI per hari untuk akun tanpa lisensi (dihitung di server, tidak bisa diubah pengguna)
+alter table public.profiles add column if not exists scan_day date;
+alter table public.profiles add column if not exists scan_day_count int default 0;
+create or replace function public.use_scan_quota(p_uid uuid, p_day date, p_limit int)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update profiles set
+    scan_day_count = case when scan_day = p_day then coalesce(scan_day_count, 0) + 1 else 1 end,
+    scan_day = p_day
+  where id = p_uid and (scan_day is distinct from p_day or coalesce(scan_day_count, 0) < p_limit)
+  returning scan_day_count into n;
+  if n is null then return -1; end if;
+  return p_limit - n;
+end $$;
+create or replace function public.refund_scan_quota(p_uid uuid, p_day date)
+returns void language sql security definer set search_path = public as $$
+  update profiles set scan_day_count = greatest(coalesce(scan_day_count, 0) - 1, 0) where id = p_uid and scan_day = p_day;
+$$;
+revoke execute on function public.use_scan_quota(uuid, date, int), public.refund_scan_quota(uuid, date) from public, anon, authenticated;
+grant execute on function public.use_scan_quota(uuid, date, int), public.refund_scan_quota(uuid, date) to service_role;
+
 -- Perbaikan sebelum menjual paket bulanan:
 -- 1) akun seumur hidup tidak bisa turun menjadi bulanan; 2) kode bulanan yang sama tidak bisa dipakai berulang.
 create or replace function public.redeem_license(p_code text) returns text

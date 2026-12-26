@@ -158,7 +158,7 @@ export function openTransferForm(pre = {}) {
 
 /* ---------- Form transaksi (manual & hasil scan) ---------- */
 export function openTxForm(pre = {}, { onSaved } = {}) {
-  if (store.blocked()) return;
+  if (!pre._free && store.blocked()) return;
   const t = { type: 'expense', amount: 0, date: todayISO(), wallet_id: fState.wallet !== 'all' ? fState.wallet : store.data.wallets[0]?.id, ...pre };
   const draw = (el, close) => {
     const cats = myCategories(t.type);
@@ -187,9 +187,9 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
       sync(); if (!t.amount) { amt.focus(); return toast('Isi jumlahnya dulu ya'); }
       const btn = el.querySelector('#save'); btn.disabled = true; btn.textContent = 'Menyimpan…';
       try {
-        const { receipt_data, _source, _picked, ...row } = t;
-        if (receipt_data) row.receipt_path = await store.saveReceipt(receipt_data);
-        const saved = await store.save('transactions', row);
+        const { receipt_data, _source, _picked, _free: free, ...row } = t;
+        if (receipt_data) row.receipt_path = await store.saveReceipt(receipt_data, { free });
+        const saved = await store.save('transactions', row, { free });
         if (pre.id && pre.items?.recurring && row.date !== pre.date) skipRecurring(pre).catch(() => {});
         close(); toast(t.type === 'income' ? 'Pemasukan tercatat 💚' : 'Pengeluaran tercatat ✅');
         checkBudget(saved); onSaved?.(saved);

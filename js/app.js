@@ -60,7 +60,7 @@ store.on(() => { applyTheme(store.profile?.theme); refreshView(); });
 window.addEventListener('sheet-closed', () => { if (waiting) refreshView(); });
 document.addEventListener('focusout', () => { if (waiting) refreshView(250); });
 // simpanan yang gagal selalu diberitahukan
-window.addEventListener('akses-terkunci', paywall);
+window.addEventListener('akses-terkunci', () => paywall());
 window.addEventListener('unhandledrejection', e => { if (e.reason?.locked) return e.preventDefault(); if (e.reason?.saveFailed) toast('⚠️ Belum tersimpan. ' + e.reason.message); });
 // kembali dari latar belakang: ambil perubahan yang terlewat, dan segarkan layar bila hari sudah berganti
 let hiddenAt = 0, day = todayISO();

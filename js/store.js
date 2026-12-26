@@ -231,8 +231,9 @@ export const store = {
   /* ----- API umum ----- */
   // Data di layar berubah seketika, lalu dikirim ke server. Simpanan untuk baris yang sama antre berurutan
   // supaya yang lama tidak menimpa yang baru. Bila gagal, perubahan dibatalkan dan error dilempar.
-  async save(table, row) {
-    this._guard(table);
+  // free: hasil jatah gratis scan AI / suara, boleh disimpan walau masa coba sudah habis
+  async save(table, row, { free } = {}) {
+    if (!free) this._guard(table);
     row = { ...row };
     if (!row.id) row.id = uid();
     if (!row.created_at) row.created_at = new Date().toISOString();
@@ -290,8 +291,8 @@ export const store = {
   },
 
   /* ----- foto nota ----- */
-  async saveReceipt(dataUrl) {
-    this._guard();
+  async saveReceipt(dataUrl, { free } = {}) {
+    if (!free) this._guard();
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
       const folder = this.profile?.household_id || this.user.id;
@@ -327,8 +328,8 @@ export const store = {
   locked() { return this.access().state === 'locked'; },
   // dipanggil sebelum membuka formulir: true = terkunci dan pilihan paket sudah ditampilkan
   blocked() { if (!this.locked()) return false; window.dispatchEvent(new Event('akses-terkunci')); return true; },
-  // scan AI & catat suara: pemegang lisensi, atau akun yang masih masa coba
-  aiAllowed() { return this.mode === 'cloud' && (this.isPremium() || !!this.profile?.trial_until && new Date(this.profile.trial_until) > new Date()); },
+  // scan AI & catat suara: semua akun. Tanpa lisensi dijatah per hari (kolom scan_day ada = server sudah mendukung).
+  aiAllowed() { return this.mode === 'cloud' && (this.isPremium() || 'scan_day' in (this.profile || {})); },
   _guard(table) {
     if (table === 'ibadah_logs' || this.importing || !this.blocked()) return;
     setTimeout(() => this.emit()); throw Object.assign(new Error('Masa coba sudah selesai'), { locked: true });

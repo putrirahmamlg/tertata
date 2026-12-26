@@ -15,7 +15,9 @@ export const CONFIG = {
   BUY_MONTHLY_URL: '',
   PRICE_LIFETIME: 'Rp99.000', PRICE_MONTHLY: 'Rp20.000',
   // Lama coba gratis tanpa akun. Untuk akun, batasnya ditentukan server (profiles.trial_until).
-  TRIAL_DAYS: 14, TRIAL_SCAN_QUOTA: 10,
+  TRIAL_DAYS: 14,
+  // Jatah gratis per hari untuk akun tanpa lisensi, juga setelah masa coba: 1 scan AI dan 1 catat suara (dihitung di server)
+  FREE_AI_DAILY: 1,
   // Kuota scan AI per bulan untuk pemegang lisensi
   AI_SCAN_QUOTA: 50,
   // Kuota catat suara per hari (dihitung di server; angka ini hanya untuk tampilan)

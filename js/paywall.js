@@ -18,14 +18,21 @@ export function bindPlans(el) {
   });
 }
 
-export function paywall() {
+const JATAH = `${CONFIG.FREE_AI_DAILY} scan AI dan ${CONFIG.FREE_AI_DAILY} catat suara gratis setiap hari`;
+
+// sebab: kosong = masa coba habis, 'scan' / 'suara' = jatah gratis hari ini sudah terpakai. lain = tombol pilihan kedua.
+export function paywall(sebab, lain) {
   if (document.querySelector('[data-paywall]')) return;
-  const bulanan = store.access().why === 'bulanan';
-  sheet(`<div data-paywall><h2>${bulanan ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai'}</h2>
-    <p class="muted" style="margin:6px 0 0">Catatanmu aman dan tetap bisa dilihat, transaksimu juga bisa diunduh. Pilih paket untuk mulai mencatat lagi.</p>
+  const akun = store.mode === 'cloud', bulanan = store.access().why === 'bulanan';
+  const [judul, isi] = sebab ? [`${sebab === 'scan' ? 'Scan AI' : 'Catat suara'} gratis hari ini sudah terpakai`, `Besok kamu dapat jatah gratis lagi. Mau lanjut sekarang? Pilih paket: scan AI ${CONFIG.AI_SCAN_QUOTA} kali per bulan dan catat suara ${CONFIG.VOICE_QUOTA} kali sehari.`]
+    : [bulanan ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', `Catatanmu aman dan tetap bisa dilihat. ${akun ? `Kamu masih dapat ${JATAH}.` : `Daftar akun gratis untuk tetap dapat ${JATAH}.`} Untuk mencatat sepuasnya, pilih paket.`];
+  sheet(`<div data-paywall><h2>${judul}</h2><p class="muted" style="margin:6px 0 0">${isi}</p>
     ${plansHTML()}
-    <a class="btn line block" style="margin-top:12px" href="#/lisensi" data-code>Sudah punya kode lisensi</a></div>`,
-  (el, close) => { bindPlans(el); el.querySelector('[data-code]').addEventListener('click', close); });
+    ${lain ? `<button class="btn ghost block" style="margin-top:12px" data-lain>${lain.label}</button>` : ''}
+    ${akun ? '' : '<a class="btn ghost block" style="margin-top:12px" href="#/akun" data-tutup>Daftar akun gratis</a>'}
+    <a class="btn line block" style="margin-top:10px" href="#/lisensi" data-tutup>Sudah punya kode lisensi</a></div>`,
+  (el, close) => { bindPlans(el); el.querySelectorAll('[data-tutup]').forEach(a => a.addEventListener('click', close));
+    el.querySelector('[data-lain]')?.addEventListener('click', () => { close(); lain.go(); }); });
 }
 
 // Kartu beranda: hanya muncul saat masa coba, saat paket bulanan hampir habis, atau sesudah habis.
@@ -33,7 +40,7 @@ export function accessCard() {
   const a = store.access();
   const card = (t, s, b) => `<div class="card tint" style="margin-bottom:14px"><b>${t}</b><p class="small muted" style="margin:4px 0 10px">${s}</p><a class="btn sm" href="#/lisensi">${b}</a></div>`;
   if (a.state === 'trial') return card(a.days <= 1 ? 'Hari terakhir coba gratis' : `Coba gratis: sisa ${a.days} hari`, `Keuangan, planner, diary, dan ibadah terbuka sampai ${tgl(a.until)}.`, 'Lihat pilihan paket');
-  if (a.state === 'locked') return card(a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', 'Catatanmu aman dan tetap bisa dilihat. Ibadah tetap bisa dipakai seperti biasa.', 'Pilih paket');
+  if (a.state === 'locked') return card(a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', `Ibadah tetap bisa dipakai, dan ${store.mode === 'cloud' ? 'kamu dapat' : 'dengan akun gratis kamu dapat'} ${JATAH}.`, 'Pilih paket');
   if (a.state === 'premium' && a.until && a.days <= 5) return card(a.days <= 1 ? 'Paket bulananmu berakhir hari ini' : `Paket bulananmu tinggal ${a.days} hari`, `Aktif sampai ${tgl(a.until)}. Beli lagi sekarang, sisa harinya tetap dihitung.`, 'Perpanjang');
   return '';
 }

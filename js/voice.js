@@ -3,13 +3,14 @@
 import { store } from './store.js';
 import { sheet, esc, rp, toast, fmtDay, haptic } from './ui.js';
 import { myCategories } from './calc.js';
+import { paywall } from './paywall.js';
 import { openTxForm } from './views/finance.js';
 import { CONFIG } from './config.js';
 
 const MAX_SEC = 15;
-const todayWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+export const todayWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 export const isVoicePlus = () => { const u = store.profile?.voice_plus_until; return !!u && new Date(u) > new Date(); };
-export const voiceLimit = () => isVoicePlus() ? CONFIG.VOICE_PLUS_QUOTA : CONFIG.VOICE_QUOTA;
+export const voiceLimit = () => isVoicePlus() ? CONFIG.VOICE_PLUS_QUOTA : store.isPremium() ? CONFIG.VOICE_QUOTA : CONFIG.FREE_AI_DAILY;
 export const voiceUsedToday = () => { const p = store.profile || {}; return p.voice_day === todayWIB() ? p.voice_count || 0 : 0; };
 const quotaLeftLocal = () => Math.max(0, voiceLimit() - voiceUsedToday());
 
@@ -57,9 +58,11 @@ function markUsed(left, limit = voiceLimit()) { store.profile = { ...(store.prof
 
 /* ---------- tampilan ---------- */
 export function openVoiceEntry() {
-  if (store.blocked()) return;
+  const gratis = !store.isPremium() && !isVoicePlus();
+  if (!store.aiAllowed() && store.blocked()) return;
+  if (store.aiAllowed() && gratis && !quotaLeftLocal()) return paywall('suara');
   if (!store.aiAllowed()) {
-    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. ${store.mode === 'cloud' ? 'Fitur ini khusus pemegang lisensi.' : 'Fitur ini butuh akun.'}</p>
+    return sheet(`<h2>🎙 Catat pakai suara</h2><p class="muted">Cukup bilang <b>"beli seblak 20 ribu"</b>, Tertata langsung mencatatnya. ${store.mode === 'cloud' ? 'Fitur ini khusus pemegang lisensi.' : 'Daftar akun gratis untuk mencobanya.'}</p>
       <a class="btn block" href="#/${store.mode === 'cloud' ? 'lisensi' : 'akun'}" style="margin-top:12px">${store.mode === 'cloud' ? '✨ Aktifkan lisensi' : 'Masuk / Daftar akun'}</a>`, (el, close) => el.querySelector('a').addEventListener('click', close));
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -111,7 +114,7 @@ export function openVoiceEntry() {
       box.innerHTML = `<div class="center" style="padding:24px 0"><div class="loader"></div><b>AI sedang mencatat…</b><p class="small muted">Biasanya 2–5 detik</p></div>`;
       let r;
       try { r = await sendToAI(blob); }
-      catch (e) { if (e.quota_left === 0) { markUsed(0); if (!closed) { idle(); showOffer(); } return; } return !closed && idle('😕 ' + esc(e.message)); }
+      catch (e) { if (e.quota_left === 0) { markUsed(0); if (closed) return; if (gratis) { doClose(); return paywall('suara'); } idle(); showOffer(); return; } return !closed && idle('😕 ' + esc(e.message)); }
       if (closed) return;
       markUsed(r.quota_left, r.limit);
       if (!r.transactions?.length) return idle(`🤔 Belum ada nominal yang terdengar${r.transcript ? `: <i>"${esc(r.transcript)}"</i>` : ''}. Coba sebut barang dan harganya, mis. "beli seblak 20 ribu".`);
@@ -129,7 +132,7 @@ export function openVoiceEntry() {
 function toForm(t, transcript) {
   const cats = myCategories(t.type);
   const c = cats.find(x => x.name.toLowerCase() === String(t.category).toLowerCase()) || cats.find(x => x.name === 'Lainnya') || cats[0];
-  return { type: t.type, amount: t.amount, merchant: t.merchant, note: t.note, date: t.date, category_id: c?.id, _source: `🎙 Dicatat dari suara: "${esc(transcript)}". Cek dulu sebelum simpan ya.` };
+  return { type: t.type, amount: t.amount, merchant: t.merchant, note: t.note, date: t.date, category_id: c?.id, _free: true, _source: `🎙 Dicatat dari suara: "${esc(transcript)}". Cek dulu sebelum simpan ya.` };
 }
 
 // Beberapa transaksi dalam satu rekaman: tampilkan daftar, bisa dicek satu-satu atau disimpan sekaligus
@@ -148,7 +151,7 @@ function showList(r, saved = new Set()) {
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Menyimpan…';
       const wallet_id = store.data.wallets[0]?.id;
       try {
-        for (let i = 0; i < list.length; i++) if (!saved.has(i)) { const { _source, ...row } = toForm(list[i], r.transcript); await store.save('transactions', { ...row, wallet_id }); saved.add(i); }
+        for (let i = 0; i < list.length; i++) if (!saved.has(i)) { const { _source, _free: free, ...row } = toForm(list[i], r.transcript); await store.save('transactions', { ...row, wallet_id }, { free }); saved.add(i); }
         close(); toast(`${list.length} transaksi tercatat ✅`);
       } catch (err) { toast('Gagal menyimpan: ' + (err.message || err)); btn.disabled = false; btn.textContent = 'Simpan sisanya'; }
     };

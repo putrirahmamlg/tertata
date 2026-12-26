@@ -152,7 +152,7 @@ export function renderLicense(root) {
     return;
   }
   const a = store.access();
-  const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat.' : '';
+  const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat. Scan AI dan catat suara gratis 1x sehari tetap ada untuk pemilik akun.' : '';
   const cloud = store.mode === 'cloud';
   root.innerHTML = `<div class="card tint"><h2>Pilih paket Tertata</h2>${status ? `<p class="small" style="margin:4px 0 0">${status}</p>` : ''}
       <ul class="small" style="padding-left:18px;margin:10px 0 0"><li>Keuangan, planner, dan diary terbuka penuh selama paket aktif</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>

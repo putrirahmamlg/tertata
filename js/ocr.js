@@ -4,7 +4,7 @@ import { store } from './store.js';
 /* ---------- AI ---------- */
 export async function scanWithAI(dataUrl) {
   const { data, error } = await store.sb.functions.invoke('scan-receipt', { body: { image: dataUrl.split(',')[1], mime: 'image/jpeg' } });
-  if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch {} throw new Error(msg); }
+  if (error) { let msg = error.message, body = {}; try { body = await error.context.json(); msg = body.error || msg; } catch {} throw Object.assign(new Error(msg), { freeUsed: !!body.free_used }); }
   return data; // { merchant, date, total, items[], category_hint, quota_left }
 }
 
