@@ -23,7 +23,6 @@ Ingat format Indonesia: titik adalah pemisah ribuan (25.000 = 25000). Abaikan ba
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  let kembalikan: (() => PromiseLike<unknown>) | null = null; // mengembalikan jatah gratis bila AI gagal
   try {
     const auth = req.headers.get('Authorization') ?? '';
     const url = Deno.env.get('SUPABASE_URL')!;
@@ -32,29 +31,17 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: 'Silakan login dulu' }, 401);
 
     const admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
-    const { data: p } = await admin.from('profiles').select('*').eq('id', user.id).single();
+    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, scan_month, scan_count').eq('id', user.id).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
-
-    // Hanya akun dari jalur coba gratis (trial_until terisi) yang dapat jatah harian; akun lain tetap seperti semula
-    if (!premium && !p?.trial_until) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
+    if (!premium) return json({ error: 'Scan AI khusus pemegang lisensi' }, 403);
 
     const quota = Number(Deno.env.get('AI_SCAN_QUOTA') ?? 50);
     const month = new Date().toISOString().slice(0, 7);
-    const used = p?.scan_month === month ? p.scan_count : 0;
-    if (premium && used >= quota) return json({ error: `Kuota scan AI bulan ini (${quota}) sudah habis` }, 429);
+    const used = p.scan_month === month ? p.scan_count : 0;
+    if (used >= quota) return json({ error: `Kuota scan AI bulan ini (${quota}) sudah habis` }, 429);
 
     const { image, mime } = await req.json();
     if (!image || image.length > 6_000_000) return json({ error: 'Gambar tidak valid / terlalu besar' }, 400);
-
-    // Tanpa lisensi: jatah gratis per hari, diambil secara atomik
-    let freeLeft = 0;
-    if (!premium) {
-      const free = Number(Deno.env.get('FREE_AI_DAILY') ?? 1), day = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-      const { data: left, error: qErr } = await admin.rpc('use_scan_quota', { p_uid: user.id, p_day: day, p_limit: free });
-      if (qErr) { console.error(qErr); return json({ error: 'Gagal mengecek kuota' }, 500); }
-      if (left === null || left < 0) return json({ error: 'Scan AI gratis hari ini sudah terpakai', free_used: true }, 429);
-      freeLeft = left; kembalikan = () => admin.rpc('refund_scan_quota', { p_uid: user.id, p_day: day });
-    }
 
     const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.1-flash-lite';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${Deno.env.get('GEMINI_API_KEY')}`, {
@@ -64,22 +51,22 @@ Deno.serve(async (req) => {
         generationConfig: { responseMimeType: 'application/json', temperature: 0 },
       }),
     });
-    if (!r.ok) { console.error(await r.text()); await kembalikan?.(); return json({ error: 'Layanan AI sedang sibuk, coba lagi' }, 502); }
+    if (!r.ok) { console.error(await r.text()); return json({ error: 'Layanan AI sedang sibuk, coba lagi' }, 502); }
     const out = await r.json();
     const text = out.candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? '').join('') ?? '{}';
     const d = JSON.parse(text.replace(/^```json|```$/g, '').trim());
 
-    if (premium) await admin.from('profiles').update({ scan_month: month, scan_count: used + 1 }).eq('id', user.id);
+    await admin.from('profiles').update({ scan_month: month, scan_count: used + 1 }).eq('id', user.id);
     return json({
       merchant: String(d.merchant ?? '').slice(0, 60),
       date: /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') ? d.date : null,
       total: Math.round(Number(d.total) || 0),
       items: Array.isArray(d.items) ? d.items.slice(0, 60) : [],
       category_hint: d.category_hint ?? null,
-      quota_left: premium ? quota - used - 1 : freeLeft,
+      quota_left: quota - used - 1,
     });
   } catch (e) {
-    console.error(e); await kembalikan?.();
+    console.error(e);
     return json({ error: 'Gagal membaca nota' }, 500);
   }
 });

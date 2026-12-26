@@ -48,7 +48,7 @@ async function sendToAI(blob) {
   let audio, mime;
   try { audio = await toB64(await toWav(blob)); mime = 'audio/wav'; }
   catch { audio = await toB64(blob); mime = (blob.type || 'audio/webm').split(';')[0]; }
-  const { data, error } = await store.sb.functions.invoke('voice-entry', { body: {
+  const { data, error } = await store.sb.functions.invoke(store.jalurCoba() ? 'voice-gratis' : 'voice-entry', { body: {
     audio, mime, expense_categories: myCategories('expense').map(c => c.name), income_categories: myCategories('income').map(c => c.name) } });
   if (error) { let msg = error.message, body = {}; try { body = await error.context.json(); msg = body.error || msg; } catch {} const e = new Error(msg); e.quota_left = body.quota_left; throw e; }
   return data; // { transcript, transactions[], quota_left, limit }

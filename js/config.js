@@ -13,8 +13,8 @@ export const CONFIG = {
   BUY_URL: 'https://pu3digital.orderhero.id/form/tertata?utm_source=aplikasi&utm_medium=halaman-lisensi&utm_campaign=aplikasi-tertata&utm_content=tombol-beli',
   // Jalur coba gratis (tertata-nine.vercel.app/?coba=gratis). Pengguna lama, pembeli, dan pengguna dari iklan tidak tersentuh.
   BUY_TRIAL_URL: 'https://pu3digital.orderhero.id/form/tertata?utm_source=aplikasi&utm_campaign=coba-gratis&utm_content=lifetime',
-  // Link paket 1 bulan (diisi setelah form bulanannya dibuat)
-  BUY_MONTHLY_URL: '',
+  // Link paket 1 bulan (kode plan 'pro', 30 hari)
+  BUY_MONTHLY_URL: 'https://pu3digital.orderhero.id/form/tertata-bulanan?utm_source=aplikasi&utm_campaign=coba-gratis&utm_content=bulanan',
   PRICE_LIFETIME: 'Rp99.000', PRICE_MONTHLY: 'Rp20.000',
   // Lama coba gratis tanpa akun. Untuk akun, batasnya ditentukan server (profiles.trial_until).
   TRIAL_DAYS: 14,

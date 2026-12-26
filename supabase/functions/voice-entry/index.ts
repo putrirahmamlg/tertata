@@ -46,10 +46,9 @@ Deno.serve(async (req) => {
     uid = user.id;
 
     admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
-    const { data: p } = await admin.from('profiles').select('*').eq('id', uid).single();
+    const { data: p } = await admin.from('profiles').select('plan, plan_expires_at, voice_plus_until').eq('id', uid).single();
     const premium = p && ['lifetime', 'pro'].includes(p.plan) && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date());
-    // Hanya akun dari jalur coba gratis (trial_until terisi) yang dapat jatah harian; akun lain tetap seperti semula
-    if (!premium && !p?.trial_until) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
+    if (!premium) return json({ error: 'Catat pakai suara khusus pemegang lisensi' }, 403);
 
     const body = await req.json();
     const audio = String(body.audio ?? ''), mime = String(body.mime ?? 'audio/wav');
@@ -60,8 +59,8 @@ Deno.serve(async (req) => {
     const incCats = clean(body.income_categories, ['Gaji', 'Lainnya']);
 
     // Ambil 1 kuota secara atomik (gagal bila sudah habis hari ini)
-    const plus = !!p?.voice_plus_until && new Date(p.voice_plus_until) > new Date();
-    const limit = plus ? Number(Deno.env.get('VOICE_PLUS_QUOTA') ?? 20) : premium ? Number(Deno.env.get('VOICE_DAILY_QUOTA') ?? 2) : Number(Deno.env.get('FREE_AI_DAILY') ?? 1); // tanpa lisensi: jatah gratis
+    const plus = !!p.voice_plus_until && new Date(p.voice_plus_until) > new Date();
+    const limit = plus ? Number(Deno.env.get('VOICE_PLUS_QUOTA') ?? 20) : Number(Deno.env.get('VOICE_DAILY_QUOTA') ?? 2);
     const { data: left, error: qErr } = await admin.rpc('use_voice_quota', { p_uid: uid, p_day: day, p_limit: limit });
     if (qErr) { console.error(qErr); return json({ error: 'Gagal mengecek kuota' }, 500); }
     if (left === null || left < 0) return json({ error: `Kuota catat suara hari ini (${limit}x) sudah habis. Besok bisa lagi ya 😊`, quota_left: 0, limit, plus }, 429);
