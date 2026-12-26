@@ -149,10 +149,10 @@ export function renderLicense(root) {
     return;
   }
   root.innerHTML = `<div class="card tint"><h2>✨ Buka fitur premium</h2><ul class="small" style="padding-left:18px">
-      <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul>
-      ${CONFIG.BUY_URL ? `<a class="btn block" href="${CONFIG.BUY_URL}" target="_blank">Beli lisensi</a>` : ''}</div>
+      <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul></div>
     <div class="card"><b>Sudah punya kode lisensi?</b><input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
-      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>`;
+      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>
+    ${CONFIG.BUY_URL ? `<div class="card"><b>Belum punya kode?</b><p class="small muted" style="margin:4px 0 10px">Sekali bayar, tanpa biaya bulanan. Kode lisensi dikirim ke emailmu.</p><a class="btn line block" href="${CONFIG.BUY_URL}" target="_blank" rel="noopener">Beli lisensi</a></div>` : ''}`;
   root.querySelector('[data-go]').onclick = async () => {
     const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
     const { error } = await store.sb.rpc('redeem_license', { p_code: code });
