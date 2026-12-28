@@ -58,20 +58,20 @@ export function renderFinance(root) {
       <div class="stats"><div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
       <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</a></div>
     <div class="grid2" style="margin-top:12px">
-      <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">📷 Scan nota</a></div>
-    <button class="btn line block" data-voice style="margin-top:8px">🎙 Catat pakai suara</button>
+      <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">${store.fiturTerkunci('scan') ? '🔒' : '📷'} Scan nota</a></div>
+    <button class="btn line block" data-voice style="margin-top:8px">${store.fiturTerkunci('suara') ? '🔒' : '🎙'} Catat pakai suara</button>
     <div class="grid2" style="margin-top:12px">
       <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
-      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.fiturTerkunci() ? '🔒 Terbuka dengan paket' : `${store.data.goals.length} target aktif`}</div></a>
+      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.fiturTerkunci('target') ? '🔒 Terbuka dengan paket' : `${store.data.goals.length} target aktif`}</div></a>
       <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
-      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${store.fiturTerkunci() ? '🔒 Terbuka dengan paket' : `${recurringRules().filter(r => r.active !== false).length} tercatat otomatis`}</div></a></div>
+      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${store.fiturTerkunci('rutin') ? '🔒 Terbuka dengan paket' : `${recurringRules().filter(r => r.active !== false).length} tercatat otomatis`}</div></a></div>
     <button class="btn line block" data-recap style="margin-top:12px">📤 Kirim rekap ke WhatsApp</button>
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button><button data-tab="yr" class="${fState.tab === 'yr' ? 'on' : ''}">Tahunan</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
   if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.type === 'expense' && String(t.category_id) === fState.cat) : s.list;
     tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}${notStarted && !list.length ? '' : `<div class="card">${groupedList(list)}</div>`}`; }
-  else if (store.fiturTerkunci()) { tabc.innerHTML = kunciHTML('grafik'); bindPlans(tabc); }
+  else if (store.fiturTerkunci('grafik')) { tabc.innerHTML = kunciHTML('grafik'); bindPlans(tabc); }
   else if (fState.tab === 'yr') tabc.innerHTML = yearRecap();
   else {
     const today = todayISO(); const [pa, pb] = periodRange(month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
@@ -292,7 +292,7 @@ function editCategory(c) {
 /* ---------- Target tabungan ---------- */
 export function renderGoals(root) {
   topbar('Target Tabungan', { back: true });
-  if (store.fiturTerkunci()) { root.innerHTML = kunciHTML('target'); return bindPlans(root); }
+  if (store.fiturTerkunci('target')) { root.innerHTML = kunciHTML('target'); return bindPlans(root); }
   const g = store.data.goals;
   root.innerHTML = `${g.length ? g.map(x => { const p = Math.min(1, x.saved / x.target);
       const left = x.deadline ? Math.ceil((new Date(x.deadline) - new Date()) / 864e5 / 30) : 0;
@@ -392,7 +392,7 @@ function editWallet(w) {
 /* ---------- Transaksi rutin ---------- */
 export function renderRecurring(root) {
   topbar('Transaksi rutin', { back: true });
-  if (store.fiturTerkunci()) { root.innerHTML = kunciHTML('rutin'); return bindPlans(root); }
+  if (store.fiturTerkunci('rutin')) { root.innerHTML = kunciHTML('rutin'); return bindPlans(root); }
   const list = recurringRules();
   root.innerHTML = `<div class="card tint small">🔁 Pengeluaran atau pemasukan yang selalu sama (sedekah subuh, uang jajan anak, cicilan, gaji) cukup diatur sekali. Tertata mencatatnya otomatis sesuai jadwal setiap kali aplikasi dibuka.</div>
     <div class="card"><div class="list">${list.map(r => { const c = catById(r.category_id); const w = walletById(r.wallet_id);

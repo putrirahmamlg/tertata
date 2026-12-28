@@ -332,14 +332,14 @@ export const store = {
     return start < +new Date(CONFIG.FREE_SINCE) && e.until > now ? { state: 'trial', ...e } : { state: 'gratis', bulananHabis: p.plan === 'pro' };
   },
   jalurCoba() { return ['trial', 'gratis'].includes(this.access().state); },
-  // fitur yang baru terbuka setelah membeli paket (lihat FITUR_PAKET di paywall.js)
-  fiturTerkunci() { return this.access().state === 'gratis'; },
+  // k = nama fitur di CONFIG.FREE_LOCKED; tanpa k = apakah memakai versi gratis
+  fiturTerkunci(k) { return this.access().state === 'gratis' && (!k || CONFIG.FREE_LOCKED.includes(k)); },
   // Mencatat tidak pernah terkunci sejak gratis selamanya. Penjaganya dibiarkan bila kelak masa coba berbatas waktu dipakai lagi.
   locked() { return this.access().state === 'locked'; },
   // dipanggil sebelum membuka formulir: true = terkunci dan pilihan paket sudah ditampilkan
   blocked() { if (!this.locked()) return false; window.dispatchEvent(new Event('akses-terkunci')); return true; },
-  // scan AI & catat suara: pemegang lisensi, dan akun jalur coba gratis dengan jatah per hari (kolom scan_day ada = server sudah mendukung).
-  aiAllowed() { return this.mode === 'cloud' && (this.isPremium() || this.jalurCoba() && 'scan_day' in (this.profile || {})); },
+  // scan AI & catat suara: pemegang lisensi, dan pencoba lama dalam 14 hari dengan jatah per hari (kolom scan_day ada = server sudah mendukung).
+  aiAllowed() { return this.mode === 'cloud' && (this.isPremium() || this.access().state === 'trial' && 'scan_day' in (this.profile || {})); },
   _guard(table) {
     if (table === 'ibadah_logs' || this.importing || !this.blocked()) return;
     setTimeout(() => this.emit()); throw Object.assign(new Error('Masa coba sudah selesai'), { locked: true });

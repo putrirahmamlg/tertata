@@ -38,21 +38,21 @@ export function renderHome(root) {
       return `<div class="section-title"><h2>Budget perlu perhatian</h2><a href="#/budget">Semua</a></div><div class="card">${b.map(x => `
         <div style="margin:6px 0 12px"><div class="row between small"><span>${x.c.icon} ${esc(x.c.name)}</span><span class="${x.pct >= 1 ? 'amt out' : 'muted'}">${Math.round(x.pct * 100)}%</span></div>
         <div class="progress ${x.pct >= 1 ? 'over' : x.pct >= 0.8 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, x.pct * 100)}%"></i></div></div>`).join('')}</div>`; },
-    target: () => { if (store.fiturTerkunci()) return ''; const g = store.data.goals.slice(0, 2); if (!g.length) return '';
+    target: () => { if (store.fiturTerkunci('target')) return ''; const g = store.data.goals.slice(0, 2); if (!g.length) return '';
       return `<div class="section-title"><h2>Target tabungan</h2><a href="#/target">Semua</a></div>${g.map(x => `<div class="card"><div class="row between"><b>${x.icon} ${esc(x.name)}</b><span class="small">${Math.round(Math.min(1, x.saved / x.target) * 100)}%</span></div>
         <div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, (x.saved / x.target) * 100)}%"></i></div></div>`).join('')}`; },
     terbaru: () => { const l = txOf({}).slice(0, 5);
-      return `<div class="section-title"><h2>Transaksi terbaru</h2><a href="#/keuangan">Semua</a></div><div class="card">${l.length ? `<div class="list">${l.map(txRow).join('')}</div>` : `<div class="empty"><div class="e">🧾</div><p>Belum ada catatan. Ketuk tombol 📷 untuk scan nota pertamamu.</p></div>`}</div>`; },
+      return `<div class="section-title"><h2>Transaksi terbaru</h2><a href="#/keuangan">Semua</a></div><div class="card">${l.length ? `<div class="list">${l.map(txRow).join('')}</div>` : `<div class="empty"><div class="e">🧾</div><p>Belum ada catatan. ${store.fiturTerkunci('scan') ? 'Ketuk ➕ Catat untuk mencatat belanja pertamamu.' : 'Ketuk tombol 📷 untuk scan nota pertamamu.'}</p></div>`}</div>`; },
     ibadah: () => { const l = getLog(); const n = sholatDone(l);
       return `<a href="#/ibadah" class="card row" style="margin-top:14px;text-decoration:none;color:inherit"><div class="ico">🕌</div>
         <div class="grow"><b id="np">${ibSettings().loc ? 'Memuat jadwal…' : 'Atur lokasi jadwal sholat'}</b><div class="small muted">Sholat ${n}/5 hari ini · 🔥 ${streak()} hari</div></div>
         <div class="row" style="gap:3px">${SHOLAT.map(([k]) => `<i style="width:8px;height:22px;border-radius:4px;background:var(--accent);opacity:${l.sholat?.[k] ? 1 : .18}"></i>`).join('')}</div></a>
       <a href="${ibSettings().quran_mark ? `#/quran/surah/${ibSettings().quran_mark.s}/${ibSettings().quran_mark.a}` : '#/quran'}" class="card row" style="margin-top:10px;text-decoration:none;color:inherit"><div class="ico">📖</div>
         <div class="grow"><b>${ibSettings().quran_mark ? 'Lanjut baca Al-Qur\'an' : 'Baca Al-Qur\'an'}</b><div class="small muted">${ibSettings().quran_mark ? `${SURAH[ibSettings().quran_mark.s - 1]} : ${ibSettings().quran_mark.a} · ` : ''}Tilawah hari ini ${l.tilawah || 0} hlm</div></div><span class="muted">›</span></a>`; },
-    planner: () => { const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
+    planner: () => { if (store.fiturTerkunci('planner')) return ''; const pg = getPlan(dayKey(todayISO())); const open = pg.tasks.map((t, i) => ({ ...t, i })).filter(t => !t.done).slice(0, 4);
       return `<div class="section-title"><h2>To-do hari ini</h2><a href="#/planner">Planner</a></div><div class="card">${open.length ? open.map(t => `<div class="task"><button class="ck" data-hck="${t.i}"></button><div class="grow tx">${t.time ? `<b class="small" style="color:var(--accent)">${t.time}</b> ` : ''}${esc(t.t)}</div></div>`).join('')
         : `<p class="small muted" style="margin:0">${pg.tasks.length ? 'Semua tugas hari ini beres 🎉' : 'Belum ada to-do. <a href="#/planner">Tulis rencanamu</a>'}</p>`}</div>`; },
-    diary: () => { const up = upcomingYearly(14); const otd = onThisDay(); if (!up.length && !otd.length) return '';
+    diary: () => { if (store.fiturTerkunci('planner')) return ''; const up = upcomingYearly(14); const otd = onThisDay(); if (!up.length && !otd.length) return '';
       return `<div class="section-title"><h2>📖 Momen</h2><a href="#/planner" onclick="sessionStorage.setItem('ptab','diary')">Diary</a></div><div class="card">
         ${up.map(x => `<div class="row between small" style="padding:4px 0"><span>${DIARY_TAGS[x.p.meta?.tag]?.[0] || '✨'} ${esc(x.p.title || 'Momen')}</span><b>${x.left === 0 ? 'Hari ini 🎉' : x.left === 1 ? 'Besok' : x.left + ' hari lagi'}</b></div>`).join('')}
         ${otd.map(e => `<div class="small" style="padding:4px 0">🕰️ <b>${e.date.slice(0, 4)}</b> · ${esc(e.title || (e.notes || '').slice(0, 50))}</div>`).join('')}</div>`; },

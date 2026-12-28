@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { sheet, esc, rp, toast, fmtDay, haptic } from './ui.js';
 import { myCategories } from './calc.js';
-import { paywall } from './paywall.js';
+import { paywall, kunciSheet } from './paywall.js';
 import { openTxForm } from './views/finance.js';
 import { CONFIG } from './config.js';
 
@@ -58,6 +58,7 @@ function markUsed(left, limit = voiceLimit()) { store.profile = { ...(store.prof
 
 /* ---------- tampilan ---------- */
 export function openVoiceEntry() {
+  if (store.fiturTerkunci('suara')) return kunciSheet('suara');
   const gratis = !store.isPremium() && !isVoicePlus();
   if (!store.aiAllowed() && store.blocked()) return;
   if (store.aiAllowed() && gratis && !quotaLeftLocal()) return paywall('suara');

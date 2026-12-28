@@ -4,7 +4,7 @@ import { scanWithAI, scanOffline } from '../ocr.js';
 import { myCategories } from '../calc.js';
 import { openTxForm } from './finance.js';
 import { openVoiceEntry, todayWIB } from '../voice.js';
-import { paywall } from '../paywall.js';
+import { paywall, kunciHTML, bindPlans } from '../paywall.js';
 import { CONFIG } from '../config.js';
 
 // sisa jatah scan AI gratis hari ini untuk akun tanpa lisensi
@@ -12,6 +12,7 @@ const freeLeft = () => { const p = store.profile || {}; return Math.max(0, CONFI
 
 export function renderScan(root) {
   topbar('Scan Nota');
+  if (store.fiturTerkunci('scan')) { root.innerHTML = kunciHTML('scan'); return bindPlans(root); }
   const ai = store.aiAllowed();
   const gratis = ai && !store.isPremium();
   root.innerHTML = `

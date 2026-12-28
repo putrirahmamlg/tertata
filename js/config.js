@@ -16,10 +16,11 @@ export const CONFIG = {
   // Link paket 1 bulan (kode plan 'pro', 30 hari)
   BUY_MONTHLY_URL: 'https://pu3digital.orderhero.id/form/tertata-bulanan?utm_source=aplikasi&utm_campaign=coba-gratis&utm_content=bulanan',
   PRICE_LIFETIME: 'Rp99.000', PRICE_MONTHLY: 'Rp20.000',
-  // Jalur ?coba=gratis: gratis selamanya, beberapa fitur terkunci sampai membeli paket (FITUR_PAKET di paywall.js).
+  // Jalur ?coba=gratis: gratis selamanya, fitur di FREE_LOCKED terbuka setelah membeli paket (penjelasannya di FITUR_PAKET, paywall.js).
+  FREE_LOCKED: ['scan', 'suara', 'planner', 'grafik', 'berdua', 'rutin', 'target'],
   // Yang mulai mencoba sebelum FREE_SINCE dijanjikan 14 hari semua fitur terbuka; sesudah itu mereka ikut versi gratis selamanya.
   FREE_SINCE: '2026-12-28T15:00:00+07:00', TRIAL_DAYS: 14,
-  // Jatah gratis per hari untuk akun jalur coba gratis: 1 scan AI dan 1 catat suara (dihitung di server)
+  // Jatah gratis per hari untuk akun pencoba lama yang masih dalam 14 hari: 1 scan AI dan 1 catat suara (dihitung di server)
   FREE_AI_DAILY: 1,
   // Kuota scan AI per bulan untuk pemegang lisensi
   AI_SCAN_QUOTA: 50,

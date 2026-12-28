@@ -24,12 +24,17 @@ export const FITUR_PAKET = {
   rutin: ['🔁', 'Transaksi rutin', 'Cicilan, listrik, dan SPP cukup diatur sekali. Tertata mencatatnya sendiri sesuai jadwal.'],
   grafik: ['📊', 'Grafik pengeluaran', 'Lihat uangmu paling banyak habis ke mana, per hari, per kategori, dan setahun penuh.'],
   target: ['🏦', 'Target tabungan', 'Pasang target dana darurat, liburan, atau sekolah anak, lalu lihat perlu menyisihkan berapa tiap bulan.'],
-  tulis: ['✍️', 'Planner tulis tangan', 'Coret-coret, tempel stiker, dan buat buku catatan sendiri langsung di layar HP.'],
+  scan: ['📷', 'Foto struk', 'Foto struknya, lalu toko, tanggal, total, dan rincian belanja terisi sendiri.'],
+  suara: ['🎙', 'Catat pakai suara', 'Cukup bilang “beli seblak 20 ribu”, Tertata langsung mencatatnya.'],
+  planner: ['📒', 'Planner & diary', 'To-do, kebiasaan, jadwal mingguan, diary, dan halaman tulis tangan dengan stiker.'],
 };
 export const kunciHTML = k => { const [ikon, nama, isi] = FITUR_PAKET[k];
   return `<div class="card tint center"><div style="font-size:2.4rem">${ikon}</div><h2 style="margin:6px 0 4px">${nama}</h2><p class="small muted" style="margin:0">${isi}</p>
     <p class="small" style="margin:10px 0 0"><b>🔒 Terbuka setelah pilih paket</b></p><div style="text-align:left">${plansHTML()}</div>
     <a class="btn line block" style="margin-top:12px" href="#/lisensi">Sudah punya kode lisensi</a></div>`; };
+
+// lembar pilihan paket untuk fitur yang dibuka lewat tombol, bukan lewat halaman
+export const kunciSheet = k => sheet(kunciHTML(k), (el, close) => { bindPlans(el); el.querySelector('a[href]').addEventListener('click', close); });
 
 const JATAH = `${CONFIG.FREE_AI_DAILY} scan AI dan ${CONFIG.FREE_AI_DAILY} catat suara gratis setiap hari`;
 
@@ -53,7 +58,7 @@ export function accessCard() {
   const a = store.access();
   const card = (t, s, b) => `<div class="card tint" style="margin-bottom:14px"><b>${t}</b><p class="small muted" style="margin:4px 0 10px">${s}</p><a class="btn sm" href="#/lisensi">${b}</a></div>`;
   if (a.state === 'trial') return card(a.days <= 1 ? 'Hari terakhir coba gratis' : `Coba gratis: sisa ${a.days} hari`, `Catat keuangan, planner, diary, dan ibadah terbuka sampai ${tgl(a.until)}.`, 'Lihat pilihan paket');
-  if (a.state === 'gratis') return card(a.bulananHabis ? 'Masa aktif bulananmu sudah selesai' : 'Kamu memakai versi gratis', `Catat uang, budget, planner, diary, dan ibadah bisa dipakai terus. Grafik, catat berdua, transaksi rutin, target tabungan, dan tulis tangan terbuka dengan paket.`, 'Lihat pilihan paket');
+  if (a.state === 'gratis') return card(a.bulananHabis ? 'Masa aktif bulananmu sudah selesai' : 'Kamu memakai versi gratis', 'Catat keuangan dan ibadah gratis selamanya. Foto struk, catat suara, planner, dan fitur lainnya terbuka dengan paket.', 'Lihat pilihan paket');
   if (a.state === 'locked') return card(a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', `Ibadah tetap bisa dipakai, dan ${store.mode === 'cloud' ? 'kamu dapat' : 'dengan akun gratis kamu dapat'} ${JATAH}.`, 'Pilih paket');
   if (a.state === 'premium' && a.until && a.days <= 5) return card(a.days <= 1 ? 'Paket bulananmu berakhir hari ini' : `Paket bulananmu tinggal ${a.days} hari`, `Aktif sampai ${tgl(a.until)}. Beli lagi sekarang, sisa harinya tetap dihitung.`, 'Perpanjang');
   return '';
