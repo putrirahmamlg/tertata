@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 export function renderSettings(root) {
   topbar('Pengaturan');
   const p = store.profile || {};
-  const plan = store.isPremium() ? (p.plan_expires_at ? 'Bulanan' : 'Lifetime ✨') : ({ trial: 'Coba gratis', locked: 'Masa coba selesai' })[store.access().state] || 'Gratis';
+  const plan = store.isPremium() ? (p.plan_expires_at ? 'Bulanan' : 'Lifetime ✨') : ({ trial: 'Coba gratis', gratis: 'Versi gratis', locked: 'Masa coba selesai' })[store.access().state] || 'Gratis';
   const row = (href, ico, t, sub = '') => `<a class="item" href="${href}" style="text-decoration:none;color:inherit"><div class="ico">${ico}</div><div class="grow"><b>${t}</b>${sub ? `<div class="small muted">${sub}</div>` : ''}</div><span class="muted">›</span></a>`;
   root.innerHTML = `
     <div class="card row"><div class="ico" style="width:52px;height:52px;font-size:1.5rem;background:var(--accent);color:var(--on-accent)">${esc((p.name || '?')[0].toUpperCase())}</div>

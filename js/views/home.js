@@ -38,7 +38,7 @@ export function renderHome(root) {
       return `<div class="section-title"><h2>Budget perlu perhatian</h2><a href="#/budget">Semua</a></div><div class="card">${b.map(x => `
         <div style="margin:6px 0 12px"><div class="row between small"><span>${x.c.icon} ${esc(x.c.name)}</span><span class="${x.pct >= 1 ? 'amt out' : 'muted'}">${Math.round(x.pct * 100)}%</span></div>
         <div class="progress ${x.pct >= 1 ? 'over' : x.pct >= 0.8 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, x.pct * 100)}%"></i></div></div>`).join('')}</div>`; },
-    target: () => { const g = store.data.goals.slice(0, 2); if (!g.length) return '';
+    target: () => { if (store.fiturTerkunci()) return ''; const g = store.data.goals.slice(0, 2); if (!g.length) return '';
       return `<div class="section-title"><h2>Target tabungan</h2><a href="#/target">Semua</a></div>${g.map(x => `<div class="card"><div class="row between"><b>${x.icon} ${esc(x.name)}</b><span class="small">${Math.round(Math.min(1, x.saved / x.target) * 100)}%</span></div>
         <div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, (x.saved / x.target) * 100)}%"></i></div></div>`).join('')}`; },
     terbaru: () => { const l = txOf({}).slice(0, 5);

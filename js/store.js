@@ -318,21 +318,23 @@ export const store = {
      premium : punya lisensi (seumur hidup atau bulanan yang masih aktif)
      partner : pasangannya punya lisensi, jadi tidak pernah terkunci
      lama    : bukan dari jalur coba gratis (pengguna lama, atau pembeli dari iklan yang belum memasukkan kode); tampilannya seperti biasa
-     trial   : masih masa coba · locked : masa coba / paket bulanan sudah habis */
+     trial   : pencoba lama yang masih dalam 14 hari semua terbuka · gratis : gratis selamanya, sebagian fitur terkunci */
   access() {
     const p = this.profile || {}, now = Date.now(), at = v => { const until = new Date(v); return { until, days: Math.max(0, Math.ceil((until - now) / 864e5)) }; };
-    // khusus pratinjau: ?coba=habis memperlihatkan keadaan setelah masa coba selesai
-    if (location.hostname !== 'tertata-nine.vercel.app' && new URLSearchParams(location.search).get('coba') === 'habis') return { state: 'locked', why: 'coba', baru: true };
+    // khusus pratinjau: ?coba=habis memperlihatkan versi gratis dengan fitur terkunci
+    if (location.hostname !== 'tertata-nine.vercel.app' && new URLSearchParams(location.search).get('coba') === 'habis') return { state: 'gratis' };
     if (this.isPremium()) return { state: 'premium', ...(p.plan_expires_at ? at(p.plan_expires_at) : {}) };
     if (this.mode === 'cloud' && active(this.partner)) return { state: 'partner' };
-    const start = this.mode === 'cloud' ? p.trial_until && +new Date(p.trial_until) - CONFIG.TRIAL_SERVER_DAYS * 864e5 : this.trialStart && +new Date(this.trialStart);
+    // server mengisi trial_until = mulai mencoba + TRIAL_DAYS
+    const start = this.mode === 'cloud' ? p.trial_until && +new Date(p.trial_until) - CONFIG.TRIAL_DAYS * 864e5 : this.trialStart && +new Date(this.trialStart);
     if (!start) return { state: 'lama' };
-    const baru = start >= +new Date(CONFIG.TRIAL_SINCE);
-    const e = { ...at(start + (baru ? CONFIG.TRIAL_DAYS : CONFIG.TRIAL_SERVER_DAYS) * 864e5), baru }; return e.until > now ? { state: 'trial', ...e } : { state: 'locked', why: p.plan === 'pro' ? 'bulanan' : 'coba', ...e };
+    const e = at(start + CONFIG.TRIAL_DAYS * 864e5);
+    return start < +new Date(CONFIG.FREE_SINCE) && e.until > now ? { state: 'trial', ...e } : { state: 'gratis', bulananHabis: p.plan === 'pro' };
   },
-  jalurCoba() { return ['trial', 'locked'].includes(this.access().state); },
-  // fitur yang baru terbuka setelah membeli paket (lihat FITUR_PAKET di paywall.js). Paket bulanan yang habis tidak kena, supaya catatan lamanya tetap terlihat.
-  fiturTerkunci() { const a = this.access(); return !!a.baru && (a.state === 'trial' || a.why === 'coba'); },
+  jalurCoba() { return ['trial', 'gratis'].includes(this.access().state); },
+  // fitur yang baru terbuka setelah membeli paket (lihat FITUR_PAKET di paywall.js)
+  fiturTerkunci() { return this.access().state === 'gratis'; },
+  // Mencatat tidak pernah terkunci sejak gratis selamanya. Penjaganya dibiarkan bila kelak masa coba berbatas waktu dipakai lagi.
   locked() { return this.access().state === 'locked'; },
   // dipanggil sebelum membuka formulir: true = terkunci dan pilihan paket sudah ditampilkan
   blocked() { if (!this.locked()) return false; window.dispatchEvent(new Event('akses-terkunci')); return true; },

@@ -14,7 +14,7 @@ export function renderOnboarding(root) {
         <p class="muted">Planner, keuangan, dan ibadah dalam satu aplikasi yang tampilannya mengikuti kepribadianmu.</p>
         <div style="margin-top:auto" class="stack">
           <a class="btn ${store.organik ? 'ghost ' : ''}block" ${store.organik ? 'style="order:2"' : ''} href="#/akun">Masuk / Daftar akun</a>
-          <button class="btn ${store.organik ? '' : 'ghost '}block" data-local>${store.organik ? `Coba gratis ${CONFIG.TRIAL_DAYS} hari tanpa daftar` : 'Coba dulu tanpa akun'}</button>
+          <button class="btn ${store.organik ? '' : 'ghost '}block" data-local>${store.organik ? 'Pakai gratis tanpa daftar' : 'Coba dulu tanpa akun'}</button>
           <p class="small muted center" ${store.organik ? 'style="order:3"' : ''}>Akun dibutuhkan untuk mode pasangan, sinkron antar-HP, dan scan nota AI.</p>
         </div>`;
     } else if (st.step === 1) {

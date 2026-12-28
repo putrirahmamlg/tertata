@@ -62,7 +62,7 @@ export function renderFinance(root) {
     <button class="btn line block" data-voice style="margin-top:8px">🎙 Catat pakai suara</button>
     <div class="grid2" style="margin-top:12px">
       <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
-      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
+      <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.fiturTerkunci() ? '🔒 Terbuka dengan paket' : `${store.data.goals.length} target aktif`}</div></a>
       <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
       <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${store.fiturTerkunci() ? '🔒 Terbuka dengan paket' : `${recurringRules().filter(r => r.active !== false).length} tercatat otomatis`}</div></a></div>
     <button class="btn line block" data-recap style="margin-top:12px">📤 Kirim rekap ke WhatsApp</button>
@@ -292,6 +292,7 @@ function editCategory(c) {
 /* ---------- Target tabungan ---------- */
 export function renderGoals(root) {
   topbar('Target Tabungan', { back: true });
+  if (store.fiturTerkunci()) { root.innerHTML = kunciHTML('target'); return bindPlans(root); }
   const g = store.data.goals;
   root.innerHTML = `${g.length ? g.map(x => { const p = Math.min(1, x.saved / x.target);
       const left = x.deadline ? Math.ceil((new Date(x.deadline) - new Date()) / 864e5 / 30) : 0;

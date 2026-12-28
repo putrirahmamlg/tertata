@@ -165,10 +165,10 @@ export function renderLicense(root) {
 }
 function renderPlans(root) {
   const a = store.access();
-  const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat. Scan AI dan catat suara gratis 1x sehari tetap ada untuk pemilik akun.' : '';
+  const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'gratis' ? `${a.bulananHabis ? 'Masa aktif bulananmu sudah selesai. ' : ''}Versi gratis bisa dipakai terus. Paket membuka fitur yang terkunci.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat. Scan AI dan catat suara gratis 1x sehari tetap ada untuk pemilik akun.' : '';
   const cloud = store.mode === 'cloud';
   root.innerHTML = `<div class="card tint"><h2>Pilih paket Tertata</h2>${status ? `<p class="small" style="margin:4px 0 0">${status}</p>` : ''}
-      <ul class="small" style="padding-left:18px;margin:10px 0 0"><li>Keuangan, planner, dan diary terbuka penuh selama paket aktif</li><li><b>Catat berdua</b>, transaksi rutin, grafik pengeluaran, dan planner tulis tangan</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
+      <ul class="small" style="padding-left:18px;margin:10px 0 0"><li><b>Catat berdua</b> dengan pasangan di dua HP</li><li>Grafik pengeluaran, transaksi rutin, target tabungan, dan planner tulis tangan</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
       ${plansHTML()}<p class="small muted" style="margin:10px 0 0">Setelah bayar, kode lisensi dikirim ke emailmu.</p></div>
     <div class="card"><b>Sudah punya kode lisensi?</b>${cloud ? `<input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
       <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button>` : `<p class="small muted" style="margin:4px 0 10px">Masuk atau daftar dulu, lalu masukkan kodenya. Catatan di HP ini bisa dipindahkan ke akunmu.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>`}</div>`;

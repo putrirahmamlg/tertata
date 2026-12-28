@@ -18,11 +18,12 @@ export function bindPlans(el) {
   });
 }
 
-// Fitur yang terkunci selama coba gratis (store.fiturTerkunci). Sisanya terbuka.
+// Fitur yang terkunci di versi gratis (store.fiturTerkunci). Sisanya terbuka.
 export const FITUR_PAKET = {
   berdua: ['💑', 'Catat berdua', 'Suami catat di HP-nya, kamu langsung lihat di HP-mu. Ada dompet bersama dan target bersama.'],
   rutin: ['🔁', 'Transaksi rutin', 'Cicilan, listrik, dan SPP cukup diatur sekali. Tertata mencatatnya sendiri sesuai jadwal.'],
   grafik: ['📊', 'Grafik pengeluaran', 'Lihat uangmu paling banyak habis ke mana, per hari, per kategori, dan setahun penuh.'],
+  target: ['🏦', 'Target tabungan', 'Pasang target dana darurat, liburan, atau sekolah anak, lalu lihat perlu menyisihkan berapa tiap bulan.'],
   tulis: ['✍️', 'Planner tulis tangan', 'Coret-coret, tempel stiker, dan buat buku catatan sendiri langsung di layar HP.'],
 };
 export const kunciHTML = k => { const [ikon, nama, isi] = FITUR_PAKET[k];
@@ -51,7 +52,8 @@ export function paywall(sebab, lain) {
 export function accessCard() {
   const a = store.access();
   const card = (t, s, b) => `<div class="card tint" style="margin-bottom:14px"><b>${t}</b><p class="small muted" style="margin:4px 0 10px">${s}</p><a class="btn sm" href="#/lisensi">${b}</a></div>`;
-  if (a.state === 'trial') return card(a.days <= 1 ? 'Hari terakhir coba gratis' : `Coba gratis: sisa ${a.days} hari`, `Catat keuangan, planner, diary, dan ibadah terbuka sampai ${tgl(a.until)}.${a.baru ? ' Grafik, catat berdua, transaksi rutin, dan tulis tangan terbuka setelah pilih paket.' : ''}`, 'Lihat pilihan paket');
+  if (a.state === 'trial') return card(a.days <= 1 ? 'Hari terakhir coba gratis' : `Coba gratis: sisa ${a.days} hari`, `Catat keuangan, planner, diary, dan ibadah terbuka sampai ${tgl(a.until)}.`, 'Lihat pilihan paket');
+  if (a.state === 'gratis') return card(a.bulananHabis ? 'Masa aktif bulananmu sudah selesai' : 'Kamu memakai versi gratis', `Catat uang, budget, planner, diary, dan ibadah bisa dipakai terus. Grafik, catat berdua, transaksi rutin, target tabungan, dan tulis tangan terbuka dengan paket.`, 'Lihat pilihan paket');
   if (a.state === 'locked') return card(a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', `Ibadah tetap bisa dipakai, dan ${store.mode === 'cloud' ? 'kamu dapat' : 'dengan akun gratis kamu dapat'} ${JATAH}.`, 'Pilih paket');
   if (a.state === 'premium' && a.until && a.days <= 5) return card(a.days <= 1 ? 'Paket bulananmu berakhir hari ini' : `Paket bulananmu tinggal ${a.days} hari`, `Aktif sampai ${tgl(a.until)}. Beli lagi sekarang, sisa harinya tetap dihitung.`, 'Perpanjang');
   return '';
