@@ -19,7 +19,7 @@ export const CONFIG = {
   // Jalur ?coba=gratis: gratis selamanya, fitur di FREE_LOCKED terbuka setelah membeli paket (penjelasannya di FITUR_PAKET, paywall.js).
   FREE_LOCKED: ['scan', 'suara', 'planner', 'grafik', 'berdua', 'rutin', 'target'],
   // Yang mulai mencoba sebelum FREE_SINCE dijanjikan 14 hari semua fitur terbuka; sesudah itu mereka ikut versi gratis selamanya.
-  FREE_SINCE: '2026-12-28T15:00:00+07:00', TRIAL_DAYS: 14,
+  FREE_SINCE: '2026-12-28T14:16:00+07:00', TRIAL_DAYS: 14,
   // Jatah gratis per hari untuk akun pencoba lama yang masih dalam 14 hari: 1 scan AI dan 1 catat suara (dihitung di server)
   FREE_AI_DAILY: 1,
   // Kuota scan AI per bulan untuk pemegang lisensi
