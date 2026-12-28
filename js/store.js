@@ -322,14 +322,17 @@ export const store = {
   access() {
     const p = this.profile || {}, now = Date.now(), at = v => { const until = new Date(v); return { until, days: Math.max(0, Math.ceil((until - now) / 864e5)) }; };
     // khusus pratinjau: ?coba=habis memperlihatkan keadaan setelah masa coba selesai
-    if (location.hostname !== 'tertata-nine.vercel.app' && new URLSearchParams(location.search).get('coba') === 'habis') return { state: 'locked', why: 'coba' };
+    if (location.hostname !== 'tertata-nine.vercel.app' && new URLSearchParams(location.search).get('coba') === 'habis') return { state: 'locked', why: 'coba', baru: true };
     if (this.isPremium()) return { state: 'premium', ...(p.plan_expires_at ? at(p.plan_expires_at) : {}) };
     if (this.mode === 'cloud' && active(this.partner)) return { state: 'partner' };
-    const end = this.mode === 'cloud' ? p.trial_until : this.trialStart ? new Date(+new Date(this.trialStart) + CONFIG.TRIAL_DAYS * 864e5) : null;
-    if (!end) return { state: 'lama' };
-    const e = at(end); return e.until > now ? { state: 'trial', ...e } : { state: 'locked', why: p.plan === 'pro' ? 'bulanan' : 'coba', ...e };
+    const start = this.mode === 'cloud' ? p.trial_until && +new Date(p.trial_until) - CONFIG.TRIAL_SERVER_DAYS * 864e5 : this.trialStart && +new Date(this.trialStart);
+    if (!start) return { state: 'lama' };
+    const baru = start >= +new Date(CONFIG.TRIAL_SINCE);
+    const e = { ...at(start + (baru ? CONFIG.TRIAL_DAYS : CONFIG.TRIAL_SERVER_DAYS) * 864e5), baru }; return e.until > now ? { state: 'trial', ...e } : { state: 'locked', why: p.plan === 'pro' ? 'bulanan' : 'coba', ...e };
   },
   jalurCoba() { return ['trial', 'locked'].includes(this.access().state); },
+  // fitur yang baru terbuka setelah membeli paket (lihat FITUR_PAKET di paywall.js). Paket bulanan yang habis tidak kena, supaya catatan lamanya tetap terlihat.
+  fiturTerkunci() { const a = this.access(); return !!a.baru && (a.state === 'trial' || a.why === 'coba'); },
   locked() { return this.access().state === 'locked'; },
   // dipanggil sebelum membuka formulir: true = terkunci dan pilihan paket sudah ditampilkan
   blocked() { if (!this.locked()) return false; window.dispatchEvent(new Event('akses-terkunci')); return true; },

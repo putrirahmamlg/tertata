@@ -16,8 +16,10 @@ export const CONFIG = {
   // Link paket 1 bulan (kode plan 'pro', 30 hari)
   BUY_MONTHLY_URL: 'https://pu3digital.orderhero.id/form/tertata-bulanan?utm_source=aplikasi&utm_campaign=coba-gratis&utm_content=bulanan',
   PRICE_LIFETIME: 'Rp99.000', PRICE_MONTHLY: 'Rp20.000',
-  // Lama coba gratis tanpa akun. Untuk akun, batasnya ditentukan server (profiles.trial_until).
-  TRIAL_DAYS: 14,
+  // Lama coba gratis. Yang mulai mencoba sebelum TRIAL_SINCE tetap dapat 14 hari penuh tanpa fitur terkunci, sesuai janji waktu itu.
+  TRIAL_DAYS: 7, TRIAL_SINCE: '2026-12-28T15:00:00+07:00',
+  // Server mengisi profiles.trial_until = mulai mencoba + 14 hari; aplikasi menghitung mundur dari sana. Bila angka di server diubah, ubah juga ini.
+  TRIAL_SERVER_DAYS: 14,
   // Jatah gratis per hari untuk akun jalur coba gratis, juga setelah masa coba: 1 scan AI dan 1 catat suara (dihitung di server)
   FREE_AI_DAILY: 1,
   // Kuota scan AI per bulan untuk pemegang lisensi

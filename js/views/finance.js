@@ -7,6 +7,7 @@ import { barChart, donut } from '../charts.js';
 import { guessCategory } from '../ocr.js';
 import { openShareRecap } from '../share-recap.js';
 import { openVoiceEntry } from '../voice.js';
+import { kunciHTML, bindPlans } from '../paywall.js';
 
 // month null = selalu periode yang sedang berjalan (dihitung saat tampil, setelah tanggal gajian dari profil termuat)
 const fState = { month: null, wallet: 'all', tab: 'tx', cat: null, year: null };
@@ -63,13 +64,14 @@ export function renderFinance(root) {
       <a class="tile" href="#/budget"><div class="ico">🎯</div><b>Budget</b><div class="small muted">${budgets(month).filter(b => b.pct >= 0.8).length} kategori hampir habis</div></a>
       <a class="tile" href="#/target"><div class="ico">🏦</div><b>Target Tabungan</b><div class="small muted">${store.data.goals.length} target aktif</div></a>
       <button class="tile" data-transfer style="text-align:left;font:inherit;color:inherit"><div class="ico">⇄</div><b>Transfer</b><div class="small muted">Pindah uang antar dompet</div></button>
-      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${recurringRules().filter(r => r.active !== false).length} tercatat otomatis</div></a></div>
+      <a class="tile" href="#/rutin"><div class="ico">🔁</div><b>Transaksi rutin</b><div class="small muted">${store.fiturTerkunci() ? '🔒 Terbuka dengan paket' : `${recurringRules().filter(r => r.active !== false).length} tercatat otomatis`}</div></a></div>
     <button class="btn line block" data-recap style="margin-top:12px">📤 Kirim rekap ke WhatsApp</button>
     <div class="seg" style="margin:18px 0 6px"><button data-tab="tx" class="${fState.tab === 'tx' ? 'on' : ''}">Transaksi</button><button data-tab="an" class="${fState.tab === 'an' ? 'on' : ''}">Analisis</button><button data-tab="yr" class="${fState.tab === 'yr' ? 'on' : ''}">Tahunan</button></div>
     <div id="tabc"></div>`;
   const tabc = root.querySelector('#tabc');
   if (fState.tab === 'tx') { const fc = fState.cat && catById(fState.cat); const list = fState.cat ? s.list.filter(t => t.type === 'expense' && String(t.category_id) === fState.cat) : s.list;
     tabc.innerHTML = `${fc ? `<div class="row between card tint" style="padding:10px 14px"><span>${fc.icon} <b>${esc(fc.name)}</b> · ${list.length} transaksi · ${rp(list.reduce((a, t) => a + +t.amount, 0))}</span><button class="btn sm ghost" data-clearcat aria-label="Tampilkan semua">✕</button></div>` : ''}${notStarted && !list.length ? '' : `<div class="card">${groupedList(list)}</div>`}`; }
+  else if (store.fiturTerkunci()) { tabc.innerHTML = kunciHTML('grafik'); bindPlans(tabc); }
   else if (fState.tab === 'yr') tabc.innerHTML = yearRecap();
   else {
     const today = todayISO(); const [pa, pb] = periodRange(month); const hi = today >= pa && today < pb ? Math.round((new Date(today + 'T00:00') - new Date(pa + 'T00:00')) / 864e5) : -1;
@@ -389,6 +391,7 @@ function editWallet(w) {
 /* ---------- Transaksi rutin ---------- */
 export function renderRecurring(root) {
   topbar('Transaksi rutin', { back: true });
+  if (store.fiturTerkunci()) { root.innerHTML = kunciHTML('rutin'); return bindPlans(root); }
   const list = recurringRules();
   root.innerHTML = `<div class="card tint small">🔁 Pengeluaran atau pemasukan yang selalu sama (sedekah subuh, uang jajan anak, cicilan, gaji) cukup diatur sekali. Tertata mencatatnya otomatis sesuai jadwal setiap kali aplikasi dibuka.</div>
     <div class="card"><div class="list">${list.map(r => { const c = catById(r.category_id); const w = walletById(r.wallet_id);

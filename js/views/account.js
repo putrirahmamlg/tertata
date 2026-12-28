@@ -2,7 +2,7 @@ import { store, local } from '../store.js';
 import { isVoicePlus, voiceLimit, voiceUsedToday } from '../voice.js';
 import { esc, topbar, toast, confirmSheet } from '../ui.js';
 import { CONFIG } from '../config.js';
-import { plansHTML, bindPlans } from '../paywall.js';
+import { plansHTML, bindPlans, kunciHTML } from '../paywall.js';
 
 const needCloud = (root, what) => {
   if (!store.cloudReady) { root.innerHTML = `<div class="empty"><div class="e">☁️</div><p>${what} membutuhkan server cloud yang belum dikonfigurasi.<br><span class="small">(Pemilik aplikasi: isi SUPABASE_URL & SUPABASE_ANON_KEY di <code>js/config.js</code>)</span></p></div>`; return true; }
@@ -100,6 +100,8 @@ async function importLocal(btn) {
 
 export function renderCouple(root) {
   topbar('Mode Pasangan', { back: true });
+  const kunci = store.fiturTerkunci();
+  if (kunci && store.mode !== 'cloud') { root.innerHTML = `${kunciHTML('berdua')}<div class="card"><b>Punya kode dari pasangan?</b><p class="small muted" style="margin:4px 0 10px">Daftar akun gratis dulu, lalu masukkan kodenya di sini.</p><a class="btn ghost block" href="#/akun">Masuk / Daftar akun</a></div>`; return bindPlans(root); }
   if (needCloud(root, 'Mode pasangan')) return;
   const h = store.household;
   if (h) {
@@ -118,12 +120,14 @@ export function renderCouple(root) {
       const { error } = await store.sb.rpc('leave_household'); if (error) return toast(error.message); location.reload(); };
     return;
   }
-  root.innerHTML = `<div class="center" style="margin:6px 0 16px"><div style="font-size:3rem">💑</div><h2>Kelola keuangan berdua</h2>
+  // coba gratis: membuat undangan terkunci, tetapi pasangan dari pemilik lisensi tetap bisa memasukkan kode
+  root.innerHTML = `${kunci ? kunciHTML('berdua') : `<div class="center" style="margin:6px 0 16px"><div style="font-size:3rem">💑</div><h2>Kelola keuangan berdua</h2>
       <p class="muted small">Suami scan nota di kantor, istri langsung lihat di rumah. Ada dompet bersama, target bersama, dan tetap bisa punya dompet pribadi.</p></div>
-    <div class="card"><b>Kamu yang mengundang?</b><p class="small muted">Buat kode lalu bagikan ke pasangan.</p><button class="btn block" data-create>Buat kode undangan</button></div>
+    <div class="card"><b>Kamu yang mengundang?</b><p class="small muted">Buat kode lalu bagikan ke pasangan.</p><button class="btn block" data-create>Buat kode undangan</button></div>`}
     <div class="card"><b>Punya kode dari pasangan?</b><input class="input" id="code" placeholder="mis. A7K2Q9" maxlength="8" style="margin-top:10px;text-transform:uppercase;letter-spacing:.15em;text-align:center;font-weight:700"/>
       <button class="btn ghost block" style="margin-top:10px" data-join>Gabung</button></div>`;
-  root.querySelector('[data-create]').onclick = async () => { const { error } = await store.sb.rpc('create_household'); if (error) return toast(error.message); await reload(); };
+  bindPlans(root);
+  root.querySelector('[data-create]')?.addEventListener('click', async () => { const { error } = await store.sb.rpc('create_household'); if (error) return toast(error.message); await reload(); });
   root.querySelector('[data-join]').onclick = async () => { const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
     const { error } = await store.sb.rpc('join_household', { p_code: code }); if (error) return toast(error.message); toast('Berhasil terhubung 💑'); await reload(); };
 }
@@ -164,7 +168,7 @@ function renderPlans(root) {
   const status = a.state === 'trial' ? `Coba gratismu sisa ${a.days} hari.` : a.state === 'locked' ? (a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai.' : 'Masa coba gratismu sudah selesai.') + ' Catatanmu aman dan tetap bisa dilihat. Scan AI dan catat suara gratis 1x sehari tetap ada untuk pemilik akun.' : '';
   const cloud = store.mode === 'cloud';
   root.innerHTML = `<div class="card tint"><h2>Pilih paket Tertata</h2>${status ? `<p class="small" style="margin:4px 0 0">${status}</p>` : ''}
-      <ul class="small" style="padding-left:18px;margin:10px 0 0"><li>Keuangan, planner, dan diary terbuka penuh selama paket aktif</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
+      <ul class="small" style="padding-left:18px;margin:10px 0 0"><li>Keuangan, planner, dan diary terbuka penuh selama paket aktif</li><li><b>Catat berdua</b>, transaksi rutin, grafik pengeluaran, dan planner tulis tangan</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
       ${plansHTML()}<p class="small muted" style="margin:10px 0 0">Setelah bayar, kode lisensi dikirim ke emailmu.</p></div>
     <div class="card"><b>Sudah punya kode lisensi?</b>${cloud ? `<input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
       <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button>` : `<p class="small muted" style="margin:4px 0 10px">Masuk atau daftar dulu, lalu masukkan kodenya. Catatan di HP ini bisa dipindahkan ke akunmu.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>`}</div>`;

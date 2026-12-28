@@ -5,6 +5,7 @@ import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage
 import { shiftMonth } from '../calc.js';
 import { renderCanvas } from './canvas.js';
 import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
+import { kunciHTML, bindPlans } from '../paywall.js';
 import { diaryEntries, noteBase, notePageNo, removeNotebook } from '../planner.js';
 
 const P = { tab: 'harian', today: todayISO(), date: todayISO(), month: todayISO().slice(0, 7), markMode: null };
@@ -14,6 +15,7 @@ export function renderPlanner(root, sub, key) {
   if (sub === 'kanvas' && key) {
     const k = decodeURIComponent(key); const pg = getPage(k);
     const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : k.startsWith('note:') ? (getPage(noteBase(k)).title || 'Catatan') + (notePageNo(k) > 1 ? ` · hal. ${notePageNo(k)}` : '') : pg.title || 'Catatan';
+    if (store.fiturTerkunci()) { topbar(title, { back: true }); root.innerHTML = kunciHTML('tulis'); return bindPlans(root); }
     return renderCanvas(root, k, title);
   }
   if (sessionStorage.getItem('ptab')) P.tab = sessionStorage.getItem('ptab');
@@ -63,7 +65,7 @@ function daily(pc, root) {
     <div class="section-title"><h2>Catatan</h2></div>
     <div class="card"><textarea class="input" id="nt" rows="4" placeholder="Apa yang kamu pikirkan hari ini?" style="border:0;padding:0;background:transparent;resize:vertical">${esc(page.notes || '')}</textarea></div>
     <a class="card row" href="#/planner/kanvas/${encodeURIComponent(dayKey(P.date))}" style="margin-top:12px;text-decoration:none;color:inherit">
-      <div class="ico">✍️</div><div class="grow"><b>Halaman tulis tangan</b><div class="small muted">${page.ink?.length || page.stickers?.length ? `${page.ink.length} goresan · ${page.stickers.length} stiker` : 'Corat-coret, stiker & template ala GoodNotes'}</div></div><span class="muted">›</span></a>`;
+      <div class="ico">✍️</div><div class="grow"><b>Halaman tulis tangan</b><div class="small muted">${page.ink?.length || page.stickers?.length ? `${page.ink.length} goresan · ${page.stickers.length} stiker` : store.fiturTerkunci() ? '🔒 Terbuka setelah pilih paket' : 'Corat-coret, stiker & template ala GoodNotes'}</div></div><span class="muted">›</span></a>`;
   const re = () => renderPlanner(root);
   pc.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { P.date = addDays(P.date, +b.dataset.d); re(); });
   pc.querySelectorAll('[data-mood]').forEach(b => b.onclick = async () => { page.mood = page.mood === +b.dataset.mood ? null : +b.dataset.mood; const s = savePage(page); re(); await s; });
@@ -193,6 +195,7 @@ function monthly(pc, root) {
 
 /* ---------- Buku catatan ---------- */
 function books(pc, root) {
+  if (store.fiturTerkunci()) { pc.innerHTML = kunciHTML('tulis'); return bindPlans(pc); }
   const list = notebooks(); const re = () => renderPlanner(root);
   pc.innerHTML = `<div class="grid2" style="grid-template-columns:repeat(3,1fr);gap:12px">
       <button class="nb-cover" data-new style="background:var(--surface2);color:var(--muted);border:2px dashed var(--line);justify-content:center;align-items:center;font-size:2rem">＋<span class="small">Buku baru</span></button>
