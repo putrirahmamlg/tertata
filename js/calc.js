@@ -28,6 +28,9 @@ export function txOf({ month, wallet } = {}) {
 // Transfer antar dompet disimpan sebagai 2 baris: transfer_out (dompet asal) & transfer_in (dompet tujuan).
 // Tidak dihitung sebagai pemasukan/pengeluaran, tapi tetap mengubah saldo tiap dompet.
 export const isTransfer = t => t.type === 'transfer_out' || t.type === 'transfer_in';
+// Saldo awal dompet: disimpan seperti transfer (mengubah saldo, bukan pemasukan/pengeluaran) dengan tanda items.opening.
+export const isOpening = t => !!t.items?.opening;
+export const openingFor = (walletId, target) => Math.round(target - store.data.transactions.filter(t => t.wallet_id === walletId && !isOpening(t)).reduce((s, t) => s + sign(t) * +t.amount, 0));
 export const sign = t => (t.type === 'income' || t.type === 'transfer_in' ? 1 : -1);
 export function summary(month = thisMonth(), wallet) {
   const list = txOf({ month, wallet }); let inc = 0, exp = 0;

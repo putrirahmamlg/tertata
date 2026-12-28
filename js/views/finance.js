@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, sign } from '../calc.js';
+import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, isOpening, openingFor, sign } from '../calc.js';
 import { uid } from '../store.js';
 import { rules as recurringRules, RFREQ, describeRule, skipRecurring } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
@@ -15,6 +15,10 @@ const curMonth = () => fState.month || thisMonth();
 window.addEventListener('hashchange', () => { if (/^#\/keuangan\/?$/.test(location.hash)) { fState.month = null; fState.cat = null; } });
 
 export function txRow(t) {
+  if (isOpening(t)) { const w = walletById(t.wallet_id);
+    return `<div class="item" onclick="location.hash='#/transaksi/${t.id}'"><div class="ico" style="background:var(--surface2)">🏁</div>
+      <div class="grow"><div style="font-weight:600">Saldo awal</div><div class="small muted">${w ? esc(w.icon + ' ' + w.name) : ''}</div></div>
+      <div class="amt muted">${sign(t) < 0 ? '−' : '+'}${rpShort(t.amount)}</div></div>`; }
   if (isTransfer(t)) { const w = walletById(t.wallet_id), peer = walletById(t.items?.transfer?.peer); const out = t.type === 'transfer_out';
     return `<div class="item" onclick="location.hash='#/transaksi/${t.id}'"><div class="ico" style="background:var(--surface2)">⇄</div>
       <div class="grow"><div style="font-weight:600">${out ? 'Transfer ke' : 'Transfer dari'} ${esc(peer ? peer.icon + ' ' + peer.name : 'dompet lain')}</div>
@@ -211,6 +215,14 @@ export async function renderTxDetail(root, id) {
   const t = store.data.transactions.find(x => x.id === id);
   topbar('Detail', { back: true });
   if (!t) return (root.innerHTML = `<div class="empty"><div class="e">🔍</div>Transaksi tidak ditemukan.</div>`);
+  if (isOpening(t)) { const w = walletById(t.wallet_id);
+    root.innerHTML = `<div class="card center"><div class="ico" style="margin:0 auto;width:60px;height:60px;font-size:1.8rem;background:var(--surface2)">🏁</div>
+      <h2 style="margin-top:10px">Saldo awal</h2><div style="font-size:1.8rem;font-weight:800;margin-top:4px">${sign(t) < 0 ? '−' : ''}${rp(t.amount)}</div>
+      <p class="muted small">${w ? esc(w.icon + ' ' + w.name) : ''}</p>
+      <p class="small muted">Uang yang sudah ada sebelum kamu mulai mencatat. Tidak dihitung sebagai pemasukan atau pengeluaran.</p></div>
+      <a class="btn block" href="#/dompet" style="margin-top:14px">Ubah saldo di menu Dompet</a>`;
+    return;
+  }
   if (isTransfer(t)) {
     const pair = store.data.transactions.filter(x => x.items?.transfer?.id && x.items.transfer.id === t.items?.transfer?.id);
     const out = pair.find(x => x.type === 'transfer_out') || t, inn = pair.find(x => x.type === 'transfer_in');
@@ -328,6 +340,7 @@ export function renderWallets(root) {
   const bal = id => all.filter(t => t.wallet_id === id).reduce((s, t) => s + sign(t) * t.amount, 0);
   root.innerHTML = `<div class="card"><div class="list">${store.data.wallets.map(w => `<div class="item" data-w="${w.id}"><div class="ico">${w.icon}</div>
       <div class="grow"><b>${esc(w.name)}</b><div class="small muted">${w.type === 'shared' ? '💑 Bersama pasangan' : '🔒 Pribadi'}</div></div><b>${rp(bal(w.id))}</b></div>`).join('')}</div></div>
+    <p class="small muted center" style="margin:10px 4px 0">${store.data.wallets.some(w => bal(w.id) < 0) ? 'Saldo minus? Biasanya karena uang awal belum dicatat. Ketuk dompetnya, lalu isi saldo sekarang.' : 'Saldo tidak sesuai? Ketuk dompetnya, lalu isi saldo sekarang.'}</p>
     ${store.data.wallets.length > 1 ? `<button class="btn block" style="margin-top:12px" data-transfer>⇄ Transfer antar dompet</button>` : ''}
     <button class="btn line block" style="margin-top:12px" data-new>＋ Tambah dompet pribadi</button>
     ${!store.household ? `<div class="card tint" style="margin-top:14px"><b>💑 Mau berbagi dompet dengan pasangan?</b><p class="small muted">Hubungkan akun dengan suami/istri agar pengeluaran bersama tercatat real-time di dua HP.</p><a class="btn sm" href="#/pasangan">Hubungkan pasangan</a></div>` : ''}`;
@@ -335,19 +348,41 @@ export function renderWallets(root) {
   root.querySelector('[data-new]').onclick = () => editWallet({ icon: '💳', type: 'personal' });
   root.querySelector('[data-transfer]')?.addEventListener('click', () => openTransferForm());
 }
+// Samakan saldo dompet dengan uang yang benar-benar ada: selisihnya disimpan sebagai satu baris "Saldo awal" per dompet.
+async function setBalance(walletId, target) {
+  const old = store.data.transactions.find(t => t.wallet_id === walletId && isOpening(t));
+  const diff = openingFor(walletId, target);
+  if (!diff) { if (old) await store.remove('transactions', old.id); return; }
+  await store.save('transactions', { ...(old || { date: todayISO(), category_id: null, note: '' }), type: diff > 0 ? 'transfer_in' : 'transfer_out', amount: Math.abs(diff), wallet_id: walletId, merchant: 'Saldo awal', items: { opening: true } });
+}
 function editWallet(w) {
   w = { ...w };
   const IC = ['👛', '💳', '🏦', '📱', '💵', '🪙', '🏪'];
   const canEdit = store.mode !== 'cloud' || w.owner_id === store.user?.id || !w.id;
+  const now = w.id ? walletsTotal(w.id) : 0;
   sheet(`<h2>${w.id ? 'Ubah dompet' : 'Dompet baru'}</h2>
     <label class="f">Nama</label><input class="input" id="n" value="${esc(w.name || '')}" placeholder="mis. BCA, GoPay, Tunai" ${canEdit ? '' : 'disabled'} />
     <label class="f">Ikon</label><div class="chips">${IC.map(i => `<button class="chip ${i === w.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div>
+    ${canEdit ? `<label class="f">${w.id ? 'Saldo sekarang (Rp)' : 'Saldo awal (Rp)'}</label><input class="input" id="b" inputmode="numeric" placeholder="${now < 0 ? 'mis. 3.000.000' : '0'}"/>
+      <p class="small muted" style="margin:6px 0 0">${now < 0 ? `Tercatat sekarang <b>${rp(now)}</b>. ` : ''}Isi sesuai uang yang benar-benar ada. Tidak dihitung sebagai pemasukan.</p>` : ''}
     ${canEdit ? `<button class="btn block" id="s" style="margin-top:16px">Simpan</button>${w.id && store.data.wallets.length > 1 ? `<button class="btn line block" id="d" style="margin-top:8px">Hapus dompet</button>` : ''}` : '<p class="small muted">Dompet ini milik pasangan.</p>'}`, (el, close) => {
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { w.icon = b.dataset.i; el.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('on', x === b)); });
-    el.querySelector('#s')?.addEventListener('click', async () => { const name = el.querySelector('#n').value.trim(); if (!name) return; await store.save('wallets', { ...w, name }); close(); });
+    const b = el.querySelector('#b'); let changed = false;
+    if (b) { const fmt = () => { const d = b.value.replace(/\D/g, ''); b.value = d ? (+d).toLocaleString('id-ID') : ''; };
+      if (w.id && now >= 0) { b.value = String(Math.round(now)); fmt(); }
+      b.addEventListener('input', () => { changed = true; fmt(); }); }
+    el.querySelector('#s')?.addEventListener('click', async e => {
+      const name = el.querySelector('#n').value.trim(); if (!name) { el.querySelector('#n').focus(); return toast('Isi nama dompetnya dulu ya'); }
+      const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Menyimpan…';
+      try {
+        const saved = await store.save('wallets', { ...w, name }); w.id = saved.id; w.created_at = saved.created_at;
+        if (changed && b.value) await setBalance(saved.id, parseRp(b.value));
+        close(); toast('Dompet disimpan');
+      } catch (err) { toast('Gagal menyimpan: ' + (err.message || err)); btn.disabled = false; btn.textContent = 'Simpan'; }
+    });
     el.querySelector('#d')?.addEventListener('click', async () => { close();
-      if (store.data.transactions.some(t => t.wallet_id === w.id)) return toast('Dompet masih punya transaksi');
-      if (await confirmSheet('Hapus dompet ini?')) await store.remove('wallets', w.id); });
+      if (store.data.transactions.some(t => t.wallet_id === w.id && !isOpening(t))) return toast('Dompet masih punya transaksi');
+      if (await confirmSheet('Hapus dompet ini?')) { for (const t of store.data.transactions.filter(t => t.wallet_id === w.id)) await store.remove('transactions', t.id); await store.remove('wallets', w.id); } });
   });
 }
 
