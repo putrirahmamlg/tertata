@@ -89,6 +89,23 @@ export function diaryEntries() {
   const dayNotes = mine().filter(p => p.key.startsWith('day:') && (p.notes || '').trim()).map(p => ({ ...p, kind: 'daynote', date: p.key.slice(4), title: '', meta: {} }));
   return [...own, ...dayNotes].sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || '')));
 }
+// Pertanyaan jurnal: satu per hari, berputar; bisa diganti atau dilewati.
+export const QUESTIONS = ['Hal kecil apa yang bikin kamu tersenyum hari ini?', 'Siapa yang bikin harimu lebih ringan?', 'Apa yang kamu syukuri dari hari ini?', 'Apa yang akhirnya kamu mulai?',
+  'Apa yang ingin kamu ingat dari hari ini?', 'Bagian mana dari hari ini yang paling tenang?', 'Apa yang bikin kamu bangga pada dirimu?', 'Doa apa yang paling sering kamu ucapkan belakangan ini?',
+  'Apa yang kamu pelajari hari ini?', 'Obrolan apa yang masih kamu ingat?', 'Apa yang sedang kamu tunggu?', 'Makanan apa yang paling enak hari ini?', 'Apa yang ingin kamu lepaskan malam ini?',
+  'Kebaikan siapa yang kamu terima hari ini?', 'Kapan kamu merasa paling jadi dirimu sendiri?', 'Apa yang bikin capek, dan apa yang menolongmu?', 'Uang yang kamu keluarkan hari ini, mana yang paling berarti?',
+  'Tempat mana yang bikin kamu betah hari ini?', 'Apa yang ingin kamu katakan ke orang rumah?', 'Kebiasaan kecil apa yang berhasil kamu jaga?', 'Apa yang dulu kamu doakan dan sekarang sudah ada?',
+  'Apa yang mau kamu lakukan berbeda besok?', 'Lagu, ayat, atau kalimat apa yang menemanimu hari ini?', 'Hal apa yang hampir kamu lupa syukuri?', 'Apa yang kamu tunda, dan kenapa?',
+  'Siapa yang sedang kamu rindukan?', 'Apa keputusan kecil yang kamu syukuri?', 'Apa yang bikin rumah terasa rumah hari ini?', 'Kalau hari ini punya judul, apa judulnya?', 'Apa yang ingin kamu maafkan?', 'Apa satu hal yang cukup untuk hari ini?'];
+export function questionFor(iso, skip = 0) {
+  if (!skip && iso.slice(5) === '01-01') return 'Satu kalimat untuk menemani tahunmu?';
+  if (!skip && iso.slice(5) === '12-31') return 'Apa yang paling kamu syukuri dari tahun ini?';
+  const [y, m, d] = iso.split('-').map(Number); const n = Math.round(Date.UTC(y, m - 1, d) / 864e5);
+  return QUESTIONS[(n + skip) % QUESTIONS.length];
+}
+/* Surat untuk diri sendiri: satu per tahun, key 'surat:2027', dibuka 31 Desember tahun itu. Yang ditulis di bulan Desember untuk akhir tahun depan. */
+export const letters = () => mine().filter(p => /^surat:\d{4}$/.test(p.key) && p.meta?.buka).sort((a, b) => a.key.localeCompare(b.key));
+export const letterTarget = (today = toISO(new Date())) => +today.slice(0, 4) + (today.slice(5, 7) === '12' ? 1 : 0);
 const md = iso => iso.slice(5);
 export function upcomingYearly(days = 30, today = toISO(new Date())) {
   const y = +today.slice(0, 4);

@@ -28,6 +28,7 @@ Aplikasi web (PWA) yang bisa di-install di HP seperti aplikasi biasa. Tampilanny
   - Buku catatan dengan sampul & 8 template kertas
   - Kanvas tulis tangan: pena (peka tekanan stylus), pensil, stabilo, penghapus, garis/kotak/lingkaran, teks, stiker emoji & foto, laser pointer, undo/redo, ekspor PNG
   - Toolbar bisa diatur (tambah/sembunyikan/urutkan alat), warna kustom, mode stylus saja
+- **Jurnal** (dulu Diary, `js/views/journal.js`): baris `diary:` yang sama ditampilkan sebagai buku tempel, satu pertanyaan per hari (`meta.q`), dan surat bersegel per tahun (key `surat:2027`; segelnya hanya di tampilan aplikasi). Foto jurnal baru masuk folder pengguna sendiri.
 - **Diary / buku harian** (v1.3): timeline kejadian per bulan, label (ulang tahun, belanja besar, keluarga, dll), foto, pencarian, pengingat momen tahunan, "hari ini di tahun lalu", dan catatan harian planner ikut tampil
 - Input manual lebih cepat: tombol nominal cepat & kategori otomatis dari nama toko
 

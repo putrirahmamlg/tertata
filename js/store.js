@@ -295,11 +295,12 @@ export const store = {
   },
 
   /* ----- foto nota ----- */
-  async saveReceipt(dataUrl, { free } = {}) {
+  // own: foto pribadi (jurnal) disimpan di folder pengguna sendiri, bukan folder rumah tangga yang bisa dibaca pasangan
+  async saveReceipt(dataUrl, { free, own } = {}) {
     if (!free) this._guard();
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
-      const folder = this.profile?.household_id || this.user.id;
+      const folder = !own && this.profile?.household_id || this.user.id;
       const path = `${folder}/${uid()}.jpg`;
       const { error } = await this.sb.storage.from('receipts').upload(path, blob, { contentType: 'image/jpeg' });
       if (error) throw error; return path;

@@ -51,7 +51,7 @@ async function route(keepScroll = false) {
 export const rerender = () => route();
 
 let rerenderT, waiting = false;
-const LIVE = /^#\/(scan|planner\/kanvas|ibadah\/dzikir|quran\/)/; // halaman yang memperbarui dirinya sendiri
+const LIVE = /^#\/(scan|planner\/kanvas|planner\/surat|ibadah\/dzikir|quran\/)/; // halaman yang memperbarui dirinya sendiri
 const refreshView = (ms = 60) => { clearTimeout(rerenderT); rerenderT = setTimeout(() => {
   if (LIVE.test(location.hash)) return;
   // jangan ganggu orang yang sedang mengisi formulir: tampilan diperbarui begitu formulir ditutup / kolom ditinggalkan
