@@ -77,12 +77,16 @@ async function importLocal(btn) {
   const lc = await local.all('categories'), lt = await local.all('transactions'), lg = await local.all('goals');
   const wallet = store.data.wallets.find(w => w.owner_id === store.user.id && w.type === 'personal');
   const mine = store.data.categories.filter(c => c.owner_id === store.user.id);
-  const mapCat = id => { const n = lc.find(c => c.id === id)?.name; return (mine.find(c => c.name === n) || mine[0])?.id; };
+  // kategori buatan sendiri ikut dibuat di akun, supaya pemasukan tidak masuk ke kategori pengeluaran
+  const mapCat = async (id, type) => { const l = lc.find(c => c.id === id); if (!l) return (mine.find(c => c.type === type && /lain/i.test(c.name)) || mine.find(c => c.type === type))?.id;
+    let c = mine.find(c => c.name === l.name && c.type === l.type);
+    if (!c) mine.push(c = await store.save('categories', { ...l, id: undefined, owner_id: undefined }));
+    return c.id; };
   try {
     for (const t of lt) {
       let receipt_path = null;
       if (t.receipt_path?.startsWith('local:')) { const r = await local.get('receipts', t.receipt_path.slice(6)); if (r) receipt_path = await store.saveReceipt(r.dataUrl); }
-      await store.save('transactions', { ...t, wallet_id: wallet.id, category_id: mapCat(t.category_id), receipt_path, owner_id: undefined, household_id: undefined });
+      await store.save('transactions', { ...t, wallet_id: wallet.id, category_id: t.category_id ? await mapCat(t.category_id, t.type) : null, receipt_path, owner_id: undefined, household_id: undefined });
       await local.del('transactions', t.id);
     }
     for (const g of lg) { await store.save('goals', { ...g, shared: false }); await local.del('goals', g.id); }
