@@ -1,9 +1,10 @@
 import { store } from '../store.js';
 import { esc, topbar, toast, sheet, confirmSheet, fmtDate } from '../ui.js';
-import { kunciHTML, bindPlans } from '../paywall.js';
+import { tambahanPopup } from '../paywall.js';
+import { CONFIG } from '../config.js';
 import { FOLDERS, MB, MAX_TOTAL, MAX_PAGES, loadDocs, usedBytes, fmtSize, prepareFile, addDoc, updateDoc, removeDoc, fileBlob } from '../documents.js';
 
-const S = { q: '' };
+const S = { q: '', popup: false };
 const iconOf = f => FOLDERS.find(x => x[0] === f)?.[1] || '📁';
 const allFolders = docs => [...FOLDERS.map(f => f[0]), ...new Set(docs.map(d => d.folder).filter(f => !FOLDERS.some(x => x[0] === f)))];
 const href = f => '#/dokumen/' + encodeURIComponent(f);
@@ -13,8 +14,7 @@ const row = d => `<div class="item" data-doc="${esc(d.id)}" role="button" tabind
 export async function renderDocuments(root, folderParam) {
   let folder = ''; try { folder = decodeURIComponent(folderParam || ''); } catch {}
   topbar(folder ? `${iconOf(folder)} ${esc(folder)}` : 'Dokumen Penting', { back: true });
-  if (store.fiturTerkunci('dokumen')) { root.innerHTML = kunciHTML('dokumen'); return bindPlans(root); }
-  if (store.mode !== 'cloud') { root.innerHTML = `<div class="empty"><div class="e">🗂️</div><p>Dokumen disimpan di akunmu supaya tidak hilang saat ganti HP. Masuk atau daftar akun dulu ya.</p><a class="btn" href="#/akun">Masuk / Daftar</a></div>`; return; }
+  if (store.mode !== 'cloud') { root.innerHTML = `<div class="empty"><div class="e">🗂️</div><p>Dokumen disimpan di akunmu supaya tidak hilang saat ganti HP. Masuk atau daftar akun dulu ya.</p><p class="small muted">Fitur tambahan ${CONFIG.PRICE_DOKUMEN}, sekali bayar.</p><a class="btn" href="#/akun">Masuk / Daftar</a></div>`; return; }
   const here = location.hash;
   root.innerHTML = '<div class="loader"></div>';
   let docs; try { docs = await loadDocs(); } catch (e) {
@@ -23,7 +23,8 @@ export async function renderDocuments(root, folderParam) {
     root.querySelector('[data-again]').onclick = () => renderDocuments(root, folderParam); return; }
   if (location.hash !== here) return; // sudah pindah halaman selagi memuat
   const again = () => { if (location.hash === here) renderDocuments(root, folderParam); };
-  const used = usedBytes(docs);
+  const used = usedBytes(docs), kunci = !store.dokumenTerbuka();
+  const buka = () => tambahanPopup('dokumen', { selesai: again });
 
   if (folder) {
     const l = docs.filter(d => d.folder === folder);
@@ -42,10 +43,15 @@ export async function renderDocuments(root, folderParam) {
       bind(); };
     q.oninput = draw; draw();
   }
-  function bind() { root.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => openDoc(docs.find(d => d.id === b.dataset.doc), docs, again)); }
+  // Terkunci: dokumen yang telanjur disimpan tetap bisa dibuka, disimpan ke HP, dan dihapus; menambah yang baru perlu membeli.
+  if (kunci) root.insertAdjacentHTML('afterbegin', `<div class="card tint" style="margin-bottom:14px"><b>🔒 Dokumen Penting masih terkunci</b><p class="small muted" style="margin:4px 0 10px">${docs.length ? 'Dokumen yang sudah kamu simpan tetap bisa dibuka, disimpan ke HP, dan dihapus. Untuk menambah yang baru, buka kuncinya' : 'Buka sekali, pakai selamanya'}: ${CONFIG.PRICE_DOKUMEN}, sekali bayar.</p><button class="btn sm block" data-buka>Buka kunci</button></div>`);
+  root.querySelector('[data-buka]')?.addEventListener('click', buka);
+  function bind() { if (kunci) root.querySelectorAll('a.tile').forEach(a => { if (!docs.some(d => href(d.folder) === a.getAttribute('href'))) a.onclick = e => { e.preventDefault(); buka(); }; });
+     root.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => openDoc(docs.find(d => d.id === b.dataset.doc), docs, again)); }
   bind();
   root.insertAdjacentHTML('beforeend', '<div style="height:64px"></div><button class="btn diary-fab" data-new>＋ Tambah dokumen</button>');
-  root.querySelector('[data-new]').onclick = () => openAdd(docs, folder, again);
+  root.querySelector('[data-new]').onclick = () => kunci ? buka() : openAdd(docs, folder, again);
+  if (kunci && !docs.length && !S.popup) { S.popup = true; buka(); } // langsung tampil sekali tiap aplikasi dibuka
 }
 
 const folderField = (docs, cur) => `<label class="f">Folder</label><select class="input" id="fd">${[...new Set([...allFolders(docs), cur])].map(f => `<option value="${esc(f)}" ${f === cur ? 'selected' : ''}>${iconOf(f)} ${esc(f)}</option>`).join('')}<option value="">＋ Folder baru…</option></select>

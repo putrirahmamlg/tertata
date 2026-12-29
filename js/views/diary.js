@@ -2,6 +2,8 @@
 import { store } from '../store.js';
 import { esc, sheet, toast, todayISO, fmtDate, monthLabel, compressImage, confirmSheet } from '../ui.js';
 import { MOODS, questionFor, DIARY_TAGS, diaryEntries, upcomingYearly, onThisDay, newDiaryKey, savePage, removePage, pset, dayMarks, setDayMarks } from '../planner.js';
+import { tambahanPopup } from '../paywall.js';
+import { CONFIG } from '../config.js';
 
 // huruf tulisan tangan hanya dimuat saat jurnal dibuka
 document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">');
@@ -80,6 +82,7 @@ export function openDiaryEditor(entry, done, date = todayISO()) {
     <textarea class="input jr-input" id="db" rows="5" aria-label="Tulisan jurnal" placeholder="Tulis di sini…">${esc(e.notes || '')}</textarea>
     <div class="jr-moods">${MOODS.map(([, n], i) => `<button class="${e.mood === i ? 'on' : ''}" data-md="${i}" aria-pressed="${e.mood === i}">${face(i)}${n}</button>`).join('')}</div>
     <div class="row"><label class="btn ghost" id="pl">📷 <span id="pinfo">${e.meta.photo ? 'Ganti foto' : 'Foto'}</span><input type="file" accept="image/*" hidden id="dp"/></label><button class="btn grow" id="ds">${entry ? 'Simpan' : 'Tempel di jurnal'}</button></div>
+    <div class="small muted" id="sisa" style="margin-top:8px;min-height:1.3em"></div>
     <details class="jr-det" ${more ? 'open' : ''}><summary>Judul, tanggal, dan pengingat</summary>
     <label class="f">Judul</label><input class="input" id="dt" value="${esc(e.title || '')}" placeholder="mis. Ulang tahun Ibu ke-55 / Beli HP baru" maxlength="80"/>
     <label class="f">Tanggal</label><input class="input" type="date" id="dd" value="${e.date}"/>
@@ -103,15 +106,23 @@ export function openDiaryEditor(entry, done, date = todayISO()) {
     drawMarks();
     el.querySelector('#dd').onchange = ev => { if (!entry) { marks = dayMarks(ev.target.value || todayISO()); drawMarks(); } };
     el.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { e.mood = e.mood === +b.dataset.md ? null : +b.dataset.md; el.querySelectorAll('[data-md]').forEach(x => { const on = +x.dataset.md === e.mood; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); keep(); });
+    // jatah foto: dicek saat formulir dibuka, dan sekali lagi oleh server saat menyimpan
+    let sisa = null; const label = el.querySelector('#pl'), awalFoto = e.meta.photo ? 'Ganti foto' : 'Foto';
+    const cekSisa = () => store.fotoSisa().then(s => { sisa = s; const x = el.querySelector('#sisa'); if (!s || !x) return;
+      x.textContent = s.gratis ? `Sisa ${s.gratis} dari ${CONFIG.FOTO_GRATIS} foto gratis bulan ini${s.tambahan ? `, plus ${s.tambahan} foto tambahan` : ''}` : s.tambahan ? `Sisa ${s.tambahan} foto tambahan` : 'Jatah foto bulan ini habis. Menulis tetap bebas.'; }).catch(() => {});
+    const tawar = () => tambahanPopup('foto', { sebab: `${CONFIG.FOTO_GRATIS} foto gratis bulan ini sudah terpakai. Bulan depan dapat ${CONFIG.FOTO_GRATIS} lagi.`, selesai: cekSisa });
+    cekSisa(); label.onclick = ev => { if (sisa && !photoData && !sisa.gratis && !sisa.tambahan) { ev.preventDefault(); tawar(); } };
     el.querySelector('#dp').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { photoData = await compressImage(f, 800, 0.7); } catch { return toast('Foto tidak bisa dibaca. Coba pilih foto lain.'); } el.querySelector('#pinfo').textContent = 'Ganti foto'; const pl = el.querySelector('#pl'); pl.classList.add('jr-pick'); pl.style.backgroundImage = `linear-gradient(#0006,#0006),url(${photoData})`; };
     el.querySelector('#ds').onclick = async () => {
       e.title = el.querySelector('#dt').value.trim(); e.notes = el.querySelector('#db').value.trim(); e.date = el.querySelector('#dd').value || todayISO(); e.meta.yearly = el.querySelector('#dy').checked;
       if (!e.title && !e.notes) return toast('Tulis dulu sedikit ya');
       const btn = el.querySelector('#ds'); btn.disabled = true; btn.textContent = 'Menyimpan…';
-      try { if (photoData) { e.meta.photo = await store.saveReceipt(photoData, { own: true }); urls.set(e.meta.photo, { u: photoData, until: Date.now() + 3e6 }); photoData = null; } const row = await savePage(e); draft = null;
+      try { if (photoData) { e.meta.photo = await store.saveReceipt(photoData, { own: true, jatah: true }); urls.set(e.meta.photo, { u: photoData, until: Date.now() + 3e6 }); photoData = null; } const row = await savePage(e); draft = null;
         const before = dayMarks(e.date); if (MARKS.length && before.slice().sort().join() !== marks.slice().sort().join()) await setDayMarks(e.date, marks);
         close(); toast('Tersimpan di jurnal'); done?.(row, !entry); }
-      catch (err) { toast('Gagal: ' + err.message); btn.disabled = false; btn.textContent = entry ? 'Simpan' : 'Tempel di jurnal'; }
+      catch (err) {
+        if (err.jatahHabis) { photoData = null; label.classList.remove('jr-pick'); label.style.backgroundImage = ''; el.querySelector('#pinfo').textContent = awalFoto; el.querySelector('#dp').value = ''; cekSisa(); tawar(); }
+        toast(err.jatahHabis ? 'Foto belum ikut tersimpan. Tulisanmu masih di sini.' : 'Gagal: ' + err.message); btn.disabled = false; btn.textContent = entry ? 'Simpan' : 'Tempel di jurnal'; }
     };
     el.querySelector('#dx')?.addEventListener('click', async () => { close(); if (await confirmSheet('Hapus halaman jurnal ini?')) { await removePage(e.id); done?.(); } });
   });
