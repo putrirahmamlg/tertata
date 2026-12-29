@@ -4,7 +4,8 @@ import { MOODS, TEMPLATES, COVERS, pset, savePset, getPage, savePage, removePage
   dayMarks, toggleDayMark, dayRanges, MARK_COLORS, DIARY_TAGS } from '../planner.js';
 import { shiftMonth } from '../calc.js';
 import { renderCanvas } from './canvas.js';
-import { renderDiaryTab, openDiaryEditor, entryCard, loadPhotos } from './diary.js';
+import { openDiaryEditor, entryCard, loadPhotos } from './diary.js';
+import { renderJournalTab, renderLetter } from './journal.js';
 import { kunciHTML, bindPlans } from '../paywall.js';
 import { diaryEntries, noteBase, notePageNo, removeNotebook } from '../planner.js';
 
@@ -13,6 +14,7 @@ const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function renderPlanner(root, sub, key) {
   if (store.fiturTerkunci('planner')) { topbar('Planner'); root.innerHTML = kunciHTML('planner'); return bindPlans(root); }
+  if (sub === 'surat') return renderLetter(root, key);
   if (sub === 'kanvas' && key) {
     const k = decodeURIComponent(key); const pg = getPage(k);
     const title = k.startsWith('day:') ? fmtDay(k.slice(4)) : k.startsWith('note:') ? (getPage(noteBase(k)).title || 'Catatan') + (notePageNo(k) > 1 ? ` · hal. ${notePageNo(k)}` : '') : pg.title || 'Catatan';
@@ -23,10 +25,10 @@ export function renderPlanner(root, sub, key) {
   if (P.today !== todayISO()) { if (P.date === P.today) P.date = todayISO(); if (P.month === P.today.slice(0, 7)) P.month = todayISO().slice(0, 7); P.today = todayISO(); } // aplikasi terbuka melewati tengah malam
   topbar('Planner', { right: `<button class="btn sm ghost" data-today>Hari ini</button>` });
   document.querySelector('[data-today]').onclick = () => { P.date = todayISO(); P.month = P.date.slice(0, 7); renderPlanner(root); };
-  root.innerHTML = `<div class="seg" style="margin-bottom:14px">${[['harian', 'Harian'], ['mingguan', 'Minggu'], ['bulanan', 'Bulan'], ['diary', 'Diary'], ['catatan', 'Buku']].map(([k, l]) => `<button data-tab="${k}" class="${P.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pc"></div>`;
+  root.innerHTML = `<div class="seg" style="margin-bottom:14px">${[['harian', 'Harian'], ['mingguan', 'Minggu'], ['bulanan', 'Bulan'], ['diary', 'Jurnal'], ['catatan', 'Buku']].map(([k, l]) => `<button data-tab="${k}" class="${P.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pc"></div>`;
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { P.tab = b.dataset.tab; renderPlanner(root); });
   const pc = root.querySelector('#pc');
-  if (P.tab === 'diary') return renderDiaryTab(pc, () => renderPlanner(root), d => { P.date = d; P.tab = 'harian'; renderPlanner(root); });
+  if (P.tab === 'diary') return renderJournalTab(pc, () => renderPlanner(root), d => { P.date = d; P.tab = 'harian'; renderPlanner(root); });
   ({ harian: daily, mingguan: weekly, bulanan: monthly, catatan: books })[P.tab](pc, root);
 }
 
@@ -60,8 +62,8 @@ function daily(pc, root) {
     <div class="card" id="tasks">${taskList(page, { withTime: true, placeholder: 'mis. Rapat 10.00 / beli kado' })}</div>
     <div class="section-title"><h2>Kebiasaan</h2><a href="#" data-habits>Atur</a></div>
     <div class="chips" style="flex-wrap:wrap">${ps.habits.map(h => `<button class="chip ${page.habits?.[h.k] ? 'on' : ''}" data-h="${h.k}">${h.i} ${esc(h.n)}</button>`).join('')}</div>
-    <div class="section-title"><h2>📖 Diary hari ini</h2><a href="#" data-diary>＋ Tulis</a></div>
-    <div id="dy">${diaryEntries().filter(e => e.kind === 'diary' && e.date === P.date).map(e => entryCard(e)).join('') || '<p class="small muted" style="margin:0 4px">Ada kejadian spesial? Ulang tahun, barang baru, momen bahagia… catat di diary.</p>'}</div>
+    <div class="section-title"><h2>📖 Jurnal hari ini</h2><a href="#" data-diary>＋ Tulis</a></div>
+    <div id="dy">${diaryEntries().filter(e => e.kind === 'diary' && e.date === P.date).map(e => entryCard(e)).join('') || '<p class="small muted" style="margin:0 4px">Ada kejadian spesial? Ulang tahun, barang baru, momen bahagia… tulis di jurnal.</p>'}</div>
     <div class="section-title"><h2>Catatan</h2></div>
     <div class="card"><textarea class="input" id="nt" rows="4" placeholder="Apa yang kamu pikirkan hari ini?" style="border:0;padding:0;background:transparent;resize:vertical">${esc(page.notes || '')}</textarea></div>
     <a class="card row" href="#/planner/kanvas/${encodeURIComponent(dayKey(P.date))}" style="margin-top:12px;text-decoration:none;color:inherit">
@@ -173,11 +175,11 @@ function monthly(pc, root) {
     ${active ? `<div class="card tint small" style="margin-top:8px;border:1.5px solid ${active.c}">${active.i} Mode <b>${esc(active.n)}</b>: ketuk tanggal untuk menandai atau menghapus tanda. <a href="#" data-stop><b>Selesai</b></a></div>` : ''}
     <div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center">
       ${HARI.map(h => `<div class="small muted">${h}</div>`).join('')}${'<div></div>'.repeat(first)}${cells}</div>
-      <p class="small muted" style="margin:10px 0 0">warna = penanda · emoji = mood · 📖 = ada diary · titik = tugas belum selesai</p></div>
+      <p class="small muted" style="margin:10px 0 0">warna = penanda · emoji = mood · 📖 = ada jurnal · titik = tugas belum selesai</p></div>
     ${Object.keys(byMark).length ? `<div class="card"><b>Penanda bulan ini</b>${ps.marks.filter(x => byMark[x.k]).map(x => `<div class="row" style="margin-top:8px;gap:10px">
       <i style="width:12px;height:12px;border-radius:4px;background:${x.c};flex:0 0 12px"></i><span class="grow">${x.i} ${esc(x.n)}</span>
       <span class="small"><b>${byMark[x.k].length} hari</b> <span class="muted">· tgl ${dayRanges(byMark[x.k]).map(fmtR).join(', ')}</span></span></div>`).join('')}</div>` : ''}
-    ${diaryM.length ? `<div class="card"><b>📖 Diary bulan ini</b><div class="list" style="margin-top:6px">${diaryM.map(e => { const t = DIARY_TAGS[e.meta?.tag] || DIARY_TAGS.momen;
+    ${diaryM.length ? `<div class="card"><b>📖 Jurnal bulan ini</b><div class="list" style="margin-top:6px">${diaryM.map(e => { const t = DIARY_TAGS[e.meta?.tag] || DIARY_TAGS.momen;
       const mk = (getPage(dayKey(e.date)).meta?.marks || []).filter(k => MK[k]);
       return `<div class="item" data-go="${e.date}"><div class="ico" style="font-size:.8rem;flex-direction:column"><b>${+e.date.slice(8)}</b></div>
         <div class="grow"><b class="small">${t[0]} ${esc(e.title || (e.notes || '').slice(0, 40) || t[1])}</b>${mk.length ? `<div class="small muted">${mk.map(k => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${MK[k].c}"></i> ${esc(MK[k].n)}`).join(' · ')}</div>` : ''}</div><span class="muted">›</span></div>`; }).join('')}</div></div>` : ''}
