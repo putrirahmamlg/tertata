@@ -45,7 +45,7 @@ export async function renderDocuments(root, folderParam) {
     q.oninput = draw; draw();
   }
   // Terkunci: dokumen yang telanjur disimpan tetap bisa dibuka, disimpan ke HP, dan dihapus; menambah yang baru perlu membeli.
-  if (kunci) root.insertAdjacentHTML('afterbegin', `<div class="card tint" style="margin-bottom:14px"><b>🔒 Dokumen Penting masih terkunci</b><p class="small muted" style="margin:4px 0 10px">${docs.length ? 'Dokumen yang sudah kamu simpan tetap bisa dibuka, disimpan ke HP, dan dihapus. Untuk menambah yang baru, buka kuncinya' : 'Buka sekali, pakai selamanya'}: ${CONFIG.PRICE_DOKUMEN}, sekali bayar.</p><button class="btn sm block" data-buka>Buka kunci</button></div>`);
+  if (kunci) root.insertAdjacentHTML('afterbegin', `<div class="card tint" style="margin-bottom:14px"><b>🔒 Buka Dokumen Penting dengan ${CONFIG.PRICE_DOKUMEN}</b><p class="small muted" style="margin:4px 0 10px">Sekali bayar, terbuka selamanya.</p><button class="btn sm block" data-buka>Buka kunci</button></div>`);
   root.querySelector('[data-buka]')?.addEventListener('click', buka);
   function bind() { if (kunci) root.querySelectorAll('a.tile').forEach(a => { if (!docs.some(d => href(d.folder) === a.getAttribute('href'))) a.onclick = e => { e.preventDefault(); buka(); }; });
      root.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => openDoc(docs.find(d => d.id === b.dataset.doc), docs, again)); }
