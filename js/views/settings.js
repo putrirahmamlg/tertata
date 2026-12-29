@@ -4,6 +4,7 @@ import { esc, topbar, toast, sheet, confirmSheet, todayISO } from '../ui.js';
 import { WIDGETS, DEFAULT_WIDGETS } from './home.js';
 import { catById, walletById } from '../calc.js';
 import { CONFIG } from '../config.js';
+import { resetAccount } from '../reset.js';
 
 export function renderSettings(root) {
   topbar('Pengaturan');
@@ -26,16 +27,48 @@ export function renderSettings(root) {
     <div class="card"><div class="list">
       ${row('#/dokumen', '🗂️', 'Dokumen penting', 'KTP, KK, ijazah, sertifikat')}
       <a class="item" data-csv><div class="ico">📊</div><div class="grow"><b>Ekspor ke Excel (CSV)</b><div class="small muted">Semua transaksi</div></div></a>
-      ${store.mode === 'local' ? `<a class="item" data-reset><div class="ico">🗑</div><div class="grow"><b>Hapus semua data lokal</b></div></a>` : ''}</div></div>
+      ${store.mode === 'local' ? `<a class="item" data-reset><div class="ico">🗑</div><div class="grow"><b>Hapus semua data lokal</b></div></a>` : `<a class="item" data-ulang role="button" tabindex="0"><div class="ico">🔄</div><div class="grow"><b>Mulai dari awal</b><div class="small muted">Kosongkan semua catatan, ${store.isPremium() ? 'lisensi tetap aktif' : 'akunmu tetap ada'}</div></div><span class="muted">›</span></a>`}</div></div>
     <p class="center small muted" style="margin-top:24px">${CONFIG.APP_NAME} v1.0 · dibuat dengan 💗</p>`;
   root.querySelector('[data-name]').onclick = () => sheet(`<h2>Nama panggilan</h2><input class="input" id="n" value="${esc(p.name || '')}" style="margin-top:12px"/><button class="btn block" id="s" style="margin-top:12px">Simpan</button>`,
     (el, close) => el.querySelector('#s').onclick = async () => { await store.saveProfile({ name: el.querySelector('#n').value.trim() || p.name }); close(); });
   root.querySelector('[data-csv]').onclick = exportCSV;
+  const ulang = root.querySelector('[data-ulang]');
+  if (ulang) { ulang.onclick = openReset; ulang.onkeydown = e => { if (e.key === 'Enter') openReset(); }; }
   root.querySelector('[data-reset]')?.addEventListener('click', async () => {
     if (!(await confirmSheet('Hapus semua data di HP ini? Tidak bisa dibatalkan.'))) return;
     for (const t of ['wallets', 'categories', 'transactions', 'goals', 'ibadah_logs', 'planner_pages', 'receipts', 'kv']) await local.clear(t);
     if (store.trialStart) await kv.set('trial_start', store.trialStart); // masa coba tidak terulang
     location.hash = ''; location.reload();
+  });
+}
+
+// Mulai dari awal (pemilik akun). Isinya di js/reset.js.
+function openReset() {
+  const pas = store.partner && esc(store.partner.name || 'pasangan');
+  const list = a => `<ul class="small" style="padding-left:18px;margin:6px 0 0">${a.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
+  sheet(`<h2>Mulai dari awal?</h2>
+    <p class="small muted" style="margin:6px 0 12px">Catatan yang dihapus <b>tidak bisa dikembalikan</b>, di HP mana pun akun ini dipakai.</p>
+    <div class="card"><b>Yang dihapus</b>${list(['Transaksi, saldo, dompet pribadi, budget, dan target tabungan', 'Catatan ibadah, hafalan, planner, jurnal, dan surat', 'Foto struk dan foto jurnal', 'Tema, susunan beranda, dan pengaturan lain'])}</div>
+    <div class="card tint"><b>Yang tetap ada</b>${list([store.isPremium() ? 'Lisensi dan semua yang sudah kamu beli' : 'Akunmu', pas && `Dompet Bersama dan target bersama, karena juga milik ${pas}`, 'Dokumen Penting. Hapus sendiri di menu Dokumen bila perlu'])}</div>
+    <button class="btn ghost block" data-simpan style="margin-top:12px">📊 Simpan transaksi ke Excel dulu</button>
+    <label class="f" for="yakin">Ketik HAPUS untuk melanjutkan</label><input class="input" id="yakin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HAPUS"/>
+    <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-n>Batal</button><button class="btn danger grow" data-y disabled>Hapus dan mulai</button></div>`, (el, close) => {
+    const inp = el.querySelector('#yakin'), y = el.querySelector('[data-y]'), bg = el.parentElement.querySelector('.sheet-bg');
+    el.querySelector('[data-simpan]').onclick = exportCSV; el.querySelector('[data-n]').onclick = close;
+    inp.oninput = () => { y.disabled = inp.value.trim().toUpperCase() !== 'HAPUS'; };
+    y.onclick = async () => {
+      const isi = [...el.childNodes]; bg.onclick = null;
+      el.innerHTML = '<div class="center" style="padding:36px 0" role="status"><div class="loader"></div><p data-st></p><p class="small muted">Jangan tutup aplikasi dulu ya.</p></div>';
+      const st = el.querySelector('[data-st]');
+      try {
+        const { berdua } = await resetAccount(t => { st.textContent = t; });
+        location.hash = '#/beranda'; // route() mengosongkan lembar; muat ulang supaya semua halaman mulai bersih
+        sessionStorage.setItem('mulai-awal', berdua ? 'berdua' : '1'); location.reload();
+      } catch (e) { console.warn('mulai dari awal', e);
+        if (!el.isConnected) return toast('Belum selesai. Buka Pengaturan, lalu ulangi Mulai dari awal.');
+        el.replaceChildren(...isi); bg.onclick = close; y.textContent = 'Coba lagi';
+        toast('Belum selesai. Periksa internet, lalu tekan Coba lagi.'); }
+    };
   });
 }
 

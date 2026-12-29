@@ -1,6 +1,6 @@
 // Masa coba & pilihan paket: kartu di beranda, pilihan paket, dan lembar "masa coba selesai".
 import { store } from './store.js';
-import { sheet, toast, fmtDate } from './ui.js';
+import { sheet, toast, fmtDate, esc } from './ui.js';
 import { CONFIG } from './config.js';
 
 const tgl = d => fmtDate(new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10));
@@ -26,7 +26,6 @@ export const FITUR_PAKET = {
   target: ['🏦', 'Target tabungan', 'Pasang target dana darurat, liburan, atau sekolah anak, lalu lihat perlu menyisihkan berapa tiap bulan.'],
   scan: ['📷', 'Foto struk', 'Foto struknya, lalu toko, tanggal, total, dan rincian belanja terisi sendiri.'],
   suara: ['🎙', 'Catat pakai suara', 'Cukup bilang “beli seblak 20 ribu”, Tertata langsung mencatatnya.'],
-  dokumen: ['🗂️', 'Dokumen penting', 'Simpan foto atau PDF KTP, KK, ijazah, dan BPKB di satu tempat, rapi per folder.'],
   planner: ['📒', 'Planner & jurnal', 'To-do, kebiasaan, jadwal mingguan, jurnal harian, dan halaman tulis tangan dengan stiker.'],
 };
 export const kunciHTML = k => { const [ikon, nama, isi] = FITUR_PAKET[k];
@@ -63,4 +62,38 @@ export function accessCard() {
   if (a.state === 'locked') return card(a.why === 'bulanan' ? 'Masa aktif bulananmu sudah selesai' : 'Masa coba gratismu sudah selesai', `Ibadah tetap bisa dipakai, dan ${store.mode === 'cloud' ? 'kamu dapat' : 'dengan akun gratis kamu dapat'} ${JATAH}.`, 'Pilih paket');
   if (a.state === 'premium' && a.until && a.days <= 5) return card(a.days <= 1 ? 'Paket bulananmu berakhir hari ini' : `Paket bulananmu tinggal ${a.days} hari`, `Aktif sampai ${tgl(a.until)}. Beli lagi sekarang, sisa harinya tetap dihitung.`, 'Perpanjang');
   return '';
+}
+
+/* ---------- fitur tambahan sekali bayar: Dokumen Penting & foto Jurnal ---------- */
+export const TAMBAHAN = {
+  dokumen: { ikon: '🗂️', nama: 'Buka Dokumen Penting', harga: CONFIG.PRICE_DOKUMEN, ket: 'Sekali bayar, terbuka selamanya', url: CONFIG.DOKUMEN_URL, awal: 'TTD-',
+    isi: ['Simpan foto atau PDF KTP, KK, ijazah, dan BPKB', 'Rapi per folder dan bisa dicari', 'Kirim atau simpan ke HP kapan pun dibutuhkan'] },
+  foto: { ikon: '📷', nama: `Tambah ${CONFIG.FOTO_PAKET} foto Jurnal`, harga: CONFIG.PRICE_FOTO, ket: 'Sekali beli, tanpa langganan dan tanpa masa berlaku', url: CONFIG.FOTO_URL, awal: 'TTF-',
+    isi: [`${CONFIG.FOTO_GRATIS} foto gratis tetap kamu dapat setiap bulan`, 'Foto tambahan baru terpakai setelah jatah gratis habis', 'Menulis jurnal tetap bebas tanpa batas'] },
+};
+const PESAN = { dokumen: 'Dokumen Penting sudah terbuka 🗂️', foto_50: `${CONFIG.FOTO_PAKET} foto Jurnal ditambahkan 📷`, voice_plus: 'Suara+ aktif! 🎙' };
+// Semua jenis kode (lisensi, Suara+, Dokumen, foto Jurnal) lewat satu pintu. Mengembalikan true bila berhasil.
+export async function pakaiKode(input) {
+  const code = input.trim().toUpperCase(); if (!code) { toast('Tempel kodenya dulu ya'); return false; }
+  const { data, error } = await store.sb.rpc('redeem_license', { p_code: code });
+  if (error) { toast(error.message); return false; }
+  await store.refreshProfile(); toast(PESAN[data] || 'Lisensi aktif! ✨'); store.emit(); return true;
+}
+// Pop up ini menumpuk di atas lembar yang sedang terbuka, jadi tulisan jurnal di bawahnya tidak hilang.
+export function tambahanPopup(k, { selesai, sebab = '' } = {}) {
+  if (document.getElementById('tambahan')) return;
+  const t = TAMBAHAN[k], akun = store.mode === 'cloud', box = document.createElement('div'); box.id = 'tambahan';
+  box.innerHTML = `<div class="sheet-bg"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${t.nama}"><div class="grab"></div>
+    <div class="center"><div style="font-size:2.4rem">${t.ikon}</div><h2 style="margin:4px 0 0">${t.nama}</h2>${sebab ? `<p class="small muted" style="margin:6px 0 0">${esc(sebab)}</p>` : ''}
+      <div style="font-size:1.6rem;font-weight:800;margin-top:10px">${t.harga}</div><div class="small muted">${t.ket}</div></div>
+    <ul class="small" style="padding-left:18px;margin:14px 0">${t.isi.map(x => `<li>${x}</li>`).join('')}</ul>
+    ${akun && !store.bisaBeliTambahan() ? '<p class="card tint small center" style="margin:0"><b>Pembelian segera dibuka.</b><br>Coba lagi nanti ya.</p>' : akun ? `<a class="btn block" href="${t.url}" target="_blank" rel="noopener">Beli ${t.harga}</a><p class="small muted center" style="margin:8px 0 0">Setelah bayar, kodenya dikirim ke emailmu.</p>
+      <label class="f">Sudah punya kode?</label><div class="row" style="gap:8px"><input class="input grow" data-kode placeholder="${t.awal}XXXX-XXXX" autocomplete="off" style="text-transform:uppercase;margin:0"/><button class="btn" data-pakai>Aktifkan</button></div>`
+    : '<p class="small muted center">Perlu akun supaya pembelianmu tersimpan. Daftarnya gratis.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>'}
+    <button class="btn line block" style="margin-top:12px" data-nanti>Nanti saja</button></div>`;
+  const close = () => { box.remove(); window.removeEventListener('hashchange', close); if (!document.querySelector('.sheet')) window.dispatchEvent(new Event('sheet-closed')); };
+  document.body.append(box); window.addEventListener('hashchange', close);
+  box.querySelector('.sheet-bg').onclick = box.querySelector('[data-nanti]').onclick = close;
+  const b = box.querySelector('[data-pakai]');
+  if (b) b.onclick = async () => { b.disabled = true; const ok = await pakaiKode(box.querySelector('[data-kode]').value).catch(() => (toast('Periksa koneksi internet'), false)); b.disabled = false; if (ok) { close(); selesai?.(); } };
 }

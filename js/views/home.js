@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { CONFIG } from '../config.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
 import { summary, budgets, txOf, thisMonth, walletsTotal } from '../calc.js';
 import { accessCard } from '../paywall.js';
@@ -13,13 +14,13 @@ export const WIDGETS = {
 };
 export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
 
-// Kabar fitur baru di atas beranda. Hilang setelah ditutup, setelah fiturnya dibuka, atau lewat tanggal akhir.
+// Kabar fitur baru di atas beranda. Baru muncul setelah pembeliannya terbuka di server. Hilang setelah ditutup, setelah fiturnya dibuka, atau lewat tanggal akhir.
 const KABAR = 'kabar-dokumen', sudahBaca = () => { try { return !!localStorage.getItem(KABAR); } catch { return true; } };
 const tandaiBaca = () => { try { localStorage.setItem(KABAR, '1'); } catch {} };
-const kabarCard = () => sudahBaca() || todayISO() > '2027-01-31' || store.fiturTerkunci('dokumen') ? '' : `<div class="card tint" data-kabar style="margin-bottom:14px">
-  <div class="row" style="align-items:flex-start"><div style="font-size:1.8rem">🗂️</div><div class="grow"><b>Baru: Dokumen Penting</b><p class="small muted" style="margin:4px 0 0">Foto KTP, KK, ijazah, atau BPKB sekali saja. Pas dibutuhkan, tinggal buka Tertata.</p></div>
+const kabarCard = () => sudahBaca() || todayISO() > '2027-01-31' || !store.bisaBeliTambahan() || store.dokumenTerbuka() ? '' : `<div class="card tint" data-kabar style="margin-bottom:14px">
+  <div class="row" style="align-items:flex-start"><div style="font-size:1.8rem">🗂️</div><div class="grow"><b>Baru: Dokumen Penting</b><p class="small muted" style="margin:4px 0 0">Foto KTP, KK, ijazah, atau BPKB sekali saja. Pas dibutuhkan, tinggal buka Tertata. ${CONFIG.PRICE_DOKUMEN}, sekali bayar, terbuka selamanya.</p></div>
     <button class="btn sm ghost" data-kabar-x aria-label="Tutup kabar">✕</button></div>
-  <a class="btn sm block" style="margin-top:10px" href="#/dokumen" data-kabar-go>Simpan dokumen pertamaku</a></div>`;
+  <a class="btn sm block" style="margin-top:10px" href="#/dokumen" data-kabar-go>Lihat Dokumen Penting</a></div>`;
 
 export function renderHome(root) {
   const p = store.profile || {};

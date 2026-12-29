@@ -174,7 +174,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
       <div class="seg" style="margin-top:12px"><button data-ty="expense" class="${t.type === 'expense' ? 'on' : ''}">Pengeluaran</button><button data-ty="income" class="${t.type === 'income' ? 'on' : ''}">Pemasukan</button></div>
       <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${Math.round(t.amount) || ''}" placeholder="0" />
       <div class="chips" style="margin-top:8px">${[5000, 10000, 20000, 50000, 100000].map(v => `<button class="chip" data-q="${v}">+${v / 1000}rb</button>`).join('')}</div>
-      <label class="f">Kategori</label><div class="chips wrap" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === t.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
+      <label class="f">Kategori</label><div class="chips wrap" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === t.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}${t.type === 'income' ? '<button class="chip" data-newcat>＋ Kategori baru</button>' : ''}</div>
       <label class="f">${t.type === 'income' ? 'Sumber' : 'Toko / keterangan'}</label><input class="input" id="mer" value="${esc(t.merchant || '')}" placeholder="${t.type === 'income' ? 'mis. Gaji Desember' : 'mis. Indomaret'}" />
       <div class="grid2"><div><label class="f">Tanggal</label><input class="input" type="date" id="dt" value="${t.date}" /></div>
         <div><label class="f">Dompet</label><select class="input" id="wl">${store.data.wallets.map(w => `<option value="${w.id}" ${w.id === t.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select></div></div>
@@ -186,6 +186,7 @@ export function openTxForm(pre = {}, { onSaved } = {}) {
     const sync = () => { t.amount = parseRp(amt.value); t.merchant = el.querySelector('#mer').value.trim(); t.date = el.querySelector('#dt').value || todayISO(); t.wallet_id = el.querySelector('#wl').value; t.note = el.querySelector('#nt').value.trim(); };
     el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { sync(); t.type = b.dataset.ty; draw(el, close); });
     el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); t.category_id = b.dataset.c; t._picked = true; draw(el, close); });
+    el.querySelector('[data-newcat]')?.addEventListener('click', () => { sync(); close(); editCategory(newIncome(), c => { if (c) { t.category_id = c.id; t._picked = true; } sheet('', draw); }); });
     el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { amt.value = String(parseRp(amt.value) + +b.dataset.q); amt.dispatchEvent(new Event('input')); });
     el.querySelector('#mer').addEventListener('change', e => { if (t._picked || t.type !== 'expense') return; const g = guessCategory(e.target.value); const c = g && cats.find(x => x.name === g);
       if (c && c.id !== t.category_id) { sync(); t.category_id = c.id; draw(el, close); toast(`Kategori otomatis: ${c.name}`); } });
@@ -259,7 +260,8 @@ export async function renderTxDetail(root, id) {
 export function renderBudget(root) {
   topbar('Budget Bulanan', { back: true });
   const m = thisMonth(); const spent = Object.fromEntries(byCategory(m).map(x => [x.id, x.v]));
-  const cats = myCategories('expense');
+  const cats = myCategories('expense'), incs = myCategories('income');
+  const got = {}; txOf({ month: m }).forEach(t => { if (t.type === 'income') got[t.category_id] = (got[t.category_id] || 0) + +t.amount; });
   const totB = cats.reduce((s, c) => s + (+c.budget || 0), 0); const totS = cats.reduce((s, c) => s + (+c.budget ? spent[c.id] || 0 : 0), 0);
   root.innerHTML = `<div class="card tint"><div class="row between"><span class="muted small">${periodLabel(m)}</span><b>${rp(totS)} / ${rp(totB)}</b></div>
     <div class="progress ${totS / totB >= 1 ? 'over' : totS / totB >= 0.8 ? 'warn' : ''}" style="margin-top:10px"><i style="width:${Math.min(100, (totS / (totB || 1)) * 100)}%"></i></div>
@@ -268,23 +270,36 @@ export function renderBudget(root) {
       return `<div class="item" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow">
         <div class="row between"><b>${esc(c.name)}</b><span class="small ${p >= 1 ? 'amt out' : 'muted'}">${c.budget ? `${rpShort(s)} / ${rpShort(c.budget)}` : 'tanpa batas'}</span></div>
         ${c.budget ? `<div class="progress ${p >= 1 ? 'over' : p >= 0.8 ? 'warn' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, p * 100)}%"></i></div>` : ''}</div></div>`; }).join('')}</div></div>
-    <button class="btn line block" style="margin-top:12px" data-new>＋ Tambah kategori</button>`;
+    <button class="btn line block" style="margin-top:12px" data-new>＋ Tambah kategori pengeluaran</button>
+    <div class="card" style="margin-top:18px"><h3>Kategori pemasukan</h3><p class="small muted" style="margin:4px 0 6px">Dari mana saja uangmu masuk. Ketuk untuk mengubah nama atau ikonnya.</p>
+      <div class="list">${incs.map(c => `<div class="item" data-c="${c.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="grow"><b>${esc(c.name)}</b></div>
+        <span class="small ${got[c.id] ? 'amt in' : 'muted'}">${got[c.id] ? '+' + rpShort(got[c.id]) : 'belum ada'}</span></div>`).join('')}</div></div>
+    <button class="btn line block" style="margin-top:12px" data-newinc>＋ Tambah kategori pemasukan</button>`;
   root.querySelectorAll('[data-c]').forEach(r => r.onclick = () => editCategory(store.data.categories.find(c => c.id === r.dataset.c)));
   root.querySelector('[data-new]').onclick = () => editCategory({ type: 'expense', icon: '✨', color: '#9D8DF1', budget: 0, sort: 99 });
+  root.querySelector('[data-newinc]').onclick = () => editCategory(newIncome());
 }
-function editCategory(c) {
-  c = { ...c };
-  const ICONS = ['🍜', '☕', '🛒', '🛵', '⛽', '💡', '📱', '💊', '👗', '💄', '🎬', '🎒', '👶', '🐱', '🏠', '🎁', '✈️', '🤲', '💰', '📦', '✨'];
-  sheet(`<h2>${c.id ? 'Ubah kategori' : 'Kategori baru'}</h2>
-    <label class="f">Nama</label><input class="input" id="n" value="${esc(c.name || '')}" />
+const newIncome = () => ({ type: 'income', icon: '💵', color: '#57CC99', budget: 0, sort: 99 });
+// done(kategori | null): dipakai formulir catat untuk kembali ke isian yang belum disimpan, juga saat batal
+function editCategory(c, done) {
+  c = { ...c }; const inc = c.type === 'income';
+  const ICONS = inc ? ['💵', '💼', '🏪', '🎁', '💰', '💻', '📱', '🛍️', '📦', '🏠', '🚗', '🤝', '🎉', '📈', '🌾', '🍜', '✂️', '🎓', '🤲', '✨']
+    : ['🍜', '☕', '🛒', '🛵', '⛽', '💡', '📱', '💊', '👗', '💄', '🎬', '🎒', '👶', '🐱', '🏠', '🎁', '✈️', '🤲', '💰', '📦', '✨'];
+  sheet(`<h2>${c.id ? 'Ubah kategori' : inc ? 'Kategori pemasukan baru' : 'Kategori baru'}</h2>
+    <label class="f">Nama</label><input class="input" id="n" value="${esc(c.name || '')}" maxlength="40" ${inc ? 'placeholder="mis. Freelance, Uang kos, THR"' : ''} />
     <label class="f">Ikon</label><div class="chips" style="flex-wrap:wrap">${ICONS.map(i => `<button class="chip ${i === c.icon ? 'on' : ''}" data-i="${i}">${i}</button>`).join('')}</div>
-    <label class="f">Budget per bulan (Rp)</label><input class="input" id="b" inputmode="numeric" value="${c.budget || ''}" placeholder="0 = tanpa batas" />
+    ${inc ? '' : `<label class="f">Budget per bulan (Rp)</label><input class="input" id="b" inputmode="numeric" value="${c.budget || ''}" placeholder="0 = tanpa batas" />`}
     <button class="btn block" id="s" style="margin-top:16px">Simpan</button>
+    ${done ? '<button class="btn line block" id="x" style="margin-top:8px">Batal</button>' : ''}
     ${c.id ? `<button class="btn line block" id="d" style="margin-top:8px">Hapus kategori</button>` : ''}`, (el, close) => {
-    moneyInput(el.querySelector('#b'));
+    const bud = el.querySelector('#b'); if (bud) moneyInput(bud);
+    if (done) { const back = () => { close(); done(null); }; el.querySelector('#x').onclick = back; document.querySelector('#sheet-root .sheet-bg').onclick = back; }
     el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { c.icon = b.dataset.i; el.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('on', x === b)); });
-    el.querySelector('#s').onclick = async () => { const name = el.querySelector('#n').value.trim(); if (!name) return;
-      await store.save('categories', { ...c, name, budget: parseRp(el.querySelector('#b').value) }); close(); toast('Kategori disimpan'); };
+    el.querySelector('#s').onclick = async () => { const n = el.querySelector('#n'), name = n.value.trim(); if (!name) { n.focus(); return toast('Isi nama kategorinya dulu ya'); }
+      if (inc && myCategories('income').some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) return toast('Kategori itu sudah ada');
+      const btn = el.querySelector('#s'); btn.disabled = true;
+      try { const saved = await store.save('categories', { ...c, name, budget: bud ? parseRp(bud.value) : 0 }); close(); toast('Kategori disimpan'); done?.(saved); }
+      catch (e) { toast('Gagal menyimpan: ' + (e.message || e)); btn.disabled = false; } };
     el.querySelector('#d')?.addEventListener('click', async () => { close(); if (!(await confirmSheet('Hapus kategori ini? Transaksinya tetap ada dan masuk ke Lainnya.'))) return; await store.remove('categories', c.id); toast('Kategori dihapus'); });
   });
 }
@@ -413,7 +428,7 @@ function editRule(r, done) {
       <div class="seg" style="margin-top:12px"><button data-ty="expense" class="${r.type === 'expense' ? 'on' : ''}">Pengeluaran</button><button data-ty="income" class="${r.type === 'income' ? 'on' : ''}">Pemasukan</button></div>
       <label class="f">Nama</label><input class="input" id="nm" value="${esc(r.name)}" placeholder="${r.type === 'income' ? 'mis. Gaji bulanan' : 'mis. Sedekah subuh'}" maxlength="40"/>
       <label class="f">Jumlah (Rp)</label><input class="input big" id="amt" inputmode="numeric" value="${r.amount || ''}" placeholder="0"/>
-      <label class="f">Kategori</label><div class="chips" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === r.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
+      <label class="f">Kategori</label><div class="chips" style="flex-wrap:wrap">${cats.map(c => `<button class="chip ${c.id === r.category_id ? 'on' : ''}" data-c="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}${r.type === 'income' ? '<button class="chip" data-newcat>＋ Kategori baru</button>' : ''}</div>
       <label class="f">Dompet</label><select class="input" id="wl">${store.data.wallets.map(w => `<option value="${w.id}" ${w.id === r.wallet_id ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('')}</select>
       <label class="f">Jadwal</label><div class="chips">${Object.entries(RFREQ).map(([k, l]) => `<button class="chip ${r.freq === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       ${r.freq === 'weekly' ? `<div class="chips" style="margin-top:8px;flex-wrap:wrap">${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((h, i) => `<button class="chip ${r.dow === i ? 'on' : ''}" data-dow="${i}">${h}</button>`).join('')}</div>` : ''}
@@ -426,6 +441,7 @@ function editRule(r, done) {
       const dm = el.querySelector('#dom'); if (dm) r.dom = Math.max(1, Math.min(31, parseInt(dm.value) || 1)); const ac = el.querySelector('#ac'); if (ac) r.active = ac.checked; };
     el.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { sync(); r.type = b.dataset.ty; r.category_id = null; draw(el, close); });
     el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { sync(); r.category_id = b.dataset.c; draw(el, close); });
+    el.querySelector('[data-newcat]')?.addEventListener('click', () => { sync(); close(); editCategory(newIncome(), c => { if (c) r.category_id = c.id; sheet('', draw); }); });
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { sync(); r.freq = b.dataset.f; draw(el, close); });
     el.querySelectorAll('[data-dow]').forEach(b => b.onclick = () => { sync(); r.dow = +b.dataset.dow; draw(el, close); });
     el.querySelector('#save').onclick = async () => { sync();

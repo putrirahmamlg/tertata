@@ -2,7 +2,7 @@ import { store, local } from '../store.js';
 import { isVoicePlus, voiceLimit, voiceUsedToday } from '../voice.js';
 import { esc, topbar, toast, confirmSheet } from '../ui.js';
 import { CONFIG } from '../config.js';
-import { plansHTML, bindPlans, kunciHTML } from '../paywall.js';
+import { plansHTML, bindPlans, kunciHTML, pakaiKode, tambahanPopup, TAMBAHAN } from '../paywall.js';
 
 const needCloud = (root, what) => {
   if (!store.cloudReady) { root.innerHTML = `<div class="empty"><div class="e">☁️</div><p>${what} membutuhkan server cloud yang belum dikonfigurasi.<br><span class="small">(Pemilik aplikasi: isi SUPABASE_URL & SUPABASE_ANON_KEY di <code>js/config.js</code>)</span></p></div>`; return true; }
@@ -77,12 +77,16 @@ async function importLocal(btn) {
   const lc = await local.all('categories'), lt = await local.all('transactions'), lg = await local.all('goals');
   const wallet = store.data.wallets.find(w => w.owner_id === store.user.id && w.type === 'personal');
   const mine = store.data.categories.filter(c => c.owner_id === store.user.id);
-  const mapCat = id => { const n = lc.find(c => c.id === id)?.name; return (mine.find(c => c.name === n) || mine[0])?.id; };
+  // kategori buatan sendiri ikut dibuat di akun, supaya pemasukan tidak masuk ke kategori pengeluaran
+  const mapCat = async (id, type) => { const l = lc.find(c => c.id === id); if (!l) return (mine.find(c => c.type === type && /lain/i.test(c.name)) || mine.find(c => c.type === type))?.id;
+    let c = mine.find(c => c.name === l.name && c.type === l.type);
+    if (!c) mine.push(c = await store.save('categories', { ...l, id: undefined, owner_id: undefined }));
+    return c.id; };
   try {
     for (const t of lt) {
       let receipt_path = null;
       if (t.receipt_path?.startsWith('local:')) { const r = await local.get('receipts', t.receipt_path.slice(6)); if (r) receipt_path = await store.saveReceipt(r.dataUrl); }
-      await store.save('transactions', { ...t, wallet_id: wallet.id, category_id: mapCat(t.category_id), receipt_path, owner_id: undefined, household_id: undefined });
+      await store.save('transactions', { ...t, wallet_id: wallet.id, category_id: t.category_id ? await mapCat(t.category_id, t.type) : null, receipt_path, owner_id: undefined, household_id: undefined });
       await local.del('transactions', t.id);
     }
     for (const g of lg) { await store.save('goals', { ...g, shared: false }); await local.del('goals', g.id); }
@@ -91,7 +95,7 @@ async function importLocal(btn) {
       const id = `${store.user.id}_${t === 'ibadah_logs' ? x.date : x.key}`;
       if (store.data[t].some(r => r.id === id)) continue;
       const row = { ...x, id, owner_id: undefined, household_id: undefined }; if (t === 'planner_pages') delete row.household_id;
-      if (row.meta?.photo?.startsWith('local:')) { const r = await local.get('receipts', row.meta.photo.slice(6)); row.meta = { ...row.meta, photo: r ? await store.saveReceipt(r.dataUrl) : null }; }
+      if (row.meta?.photo?.startsWith('local:')) { const r = await local.get('receipts', row.meta.photo.slice(6)); row.meta = { ...row.meta, photo: r ? await store.saveReceipt(r.dataUrl, { own: true }) : null }; }
       await store.save(t, row); await local.del(t, x.id);
     }
     toast('Data berhasil dipindahkan 🎉'); location.reload();
@@ -133,6 +137,15 @@ export function renderCouple(root) {
 }
 async function reload() { await store.refreshProfile(); await store.loadCloud(); store.subscribe(); store.emit(); }
 
+// Fitur tambahan sekali bayar, tampil di halaman Lisensi untuk semua pemilik akun
+const tambahanCard = () => { if (store.mode !== 'cloud') return '';
+  const baris = (k, ket, tombol) => `<div class="row" style="margin-top:12px"><div style="font-size:1.5rem">${TAMBAHAN[k].ikon}</div><div class="grow"><b>${k === 'dokumen' ? 'Dokumen Penting' : 'Foto Jurnal'}</b><div class="small muted" ${k === 'foto' ? 'data-sisa' : ''}>${ket}</div></div>${tombol}</div>`;
+  return `<div class="card"><b>Fitur tambahan</b>
+    ${store.dokumenTerbuka() ? baris('dokumen', 'Sudah terbuka selamanya', '<a class="btn sm ghost" href="#/dokumen">Buka</a>') : baris('dokumen', `${CONFIG.PRICE_DOKUMEN}, sekali bayar`, '<button class="btn sm" data-tambahan="dokumen">Buka kunci</button>')}
+    ${!CONFIG.FOTO_JATAH || store.fiturTerkunci('planner') ? '' : baris('foto', `${CONFIG.FOTO_GRATIS} foto gratis per bulan`, '<button class="btn sm ghost" data-tambahan="foto">Tambah</button>')}</div>`; };
+const bindTambahan = root => { root.querySelectorAll('[data-tambahan]').forEach(b => b.onclick = () => tambahanPopup(b.dataset.tambahan, { selesai: () => renderLicense(root) }));
+  const s = root.querySelector('[data-sisa]'); if (s) store.fotoSisa().then(x => { if (x) s.textContent = `Sisa ${x.gratis} gratis bulan ini${x.tambahan ? ` + ${x.tambahan} tambahan` : ''}`; }).catch(() => {}); };
+
 export function renderLicense(root) {
   topbar('Lisensi & Scan AI', { back: true });
   if (!store.jalurCoba() && needCloud(root, 'Aktivasi lisensi')) return;
@@ -145,14 +158,10 @@ export function renderLicense(root) {
         ${isVoicePlus() ? `Suara+ aktif sampai ${new Date(p.voice_plus_until).toLocaleDateString('id-ID')}.` : `Mau ${CONFIG.VOICE_PLUS_QUOTA}x sehari? <a href="${CONFIG.VOICE_PLUS_URL}" target="_blank" rel="noopener">Ambil Suara+ →</a>`}</p>
         <div class="row" style="gap:8px;margin-top:10px"><input class="input grow" id="vcode" placeholder="Kode Suara+" style="text-transform:uppercase;margin:0"/><button class="btn sm" data-vgo>Aktifkan</button></div></div>
       ${p.plan_expires_at ? `<div class="card"><b>Perpanjang atau pindah ke seumur hidup</b>${plansHTML()}<label class="f">Kode baru</label><input class="input" id="code" placeholder="Tempel kode dari email" style="text-transform:uppercase"/><button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>` : ''}
+      ${tambahanCard()}
       <a class="btn block" style="margin-top:12px" href="#/bonus">🎁 Buka bonus pembeli</a>`;
-    bindPlans(root); bindCode(root);
-    root.querySelector('[data-vgo]').onclick = async () => {
-      const code = root.querySelector('#vcode').value.trim().toUpperCase(); if (!code) return;
-      const { error } = await store.sb.rpc('redeem_license', { p_code: code });
-      if (error) return toast(error.message);
-      await store.refreshProfile(); toast('Suara+ aktif! 🎙'); store.emit(); renderLicense(root);
-    };
+    bindPlans(root); bindCode(root); bindTambahan(root);
+    root.querySelector('[data-vgo]').onclick = async () => { if (await pakaiKode(root.querySelector('#vcode').value)) renderLicense(root); };
     return;
   }
   if (store.jalurCoba()) return renderPlans(root);
@@ -160,8 +169,8 @@ export function renderLicense(root) {
       <li><b>Scan nota AI</b>: toko, tanggal, total & rincian item terbaca akurat</li><li>${CONFIG.AI_SCAN_QUOTA} scan AI per bulan</li><li>Semua fitur & tema baru di update berikutnya</li></ul></div>
     <div class="card"><b>Sudah punya kode lisensi?</b><input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
       <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button></div>
-    ${CONFIG.BUY_URL ? `<div class="card"><b>Belum punya kode?</b><p class="small muted" style="margin:4px 0 10px">Sekali bayar, tanpa biaya bulanan. Kode lisensi dikirim ke emailmu.</p><a class="btn line block" href="${CONFIG.BUY_URL}" target="_blank" rel="noopener">Beli lisensi</a></div>` : ''}`;
-  bindCode(root);
+    ${CONFIG.BUY_URL ? `<div class="card"><b>Belum punya kode?</b><p class="small muted" style="margin:4px 0 10px">Sekali bayar, tanpa biaya bulanan. Kode lisensi dikirim ke emailmu.</p><a class="btn line block" href="${CONFIG.BUY_URL}" target="_blank" rel="noopener">Beli lisensi</a></div>` : ''}${tambahanCard()}`;
+  bindCode(root); bindTambahan(root);
 }
 function renderPlans(root) {
   const a = store.access();
@@ -171,17 +180,12 @@ function renderPlans(root) {
       <ul class="small" style="padding-left:18px;margin:10px 0 0"><li><b>Planner & jurnal</b>, termasuk tulis tangan</li><li>Catat berdua dengan pasangan di dua HP</li><li>Grafik pengeluaran, transaksi rutin, dan target tabungan</li><li><b>Scan nota AI</b> ${CONFIG.AI_SCAN_QUOTA} kali per bulan</li><li>Catat pakai suara ${CONFIG.VOICE_QUOTA} kali sehari</li><li>Bonus ebook, printable, dan 25 stiker</li></ul>
       ${plansHTML()}<p class="small muted" style="margin:10px 0 0">Setelah bayar, kode lisensi dikirim ke emailmu.</p></div>
     <div class="card"><b>Sudah punya kode lisensi?</b>${cloud ? `<input class="input" id="code" placeholder="TTA-XXXX-XXXX" style="margin-top:10px;text-transform:uppercase;text-align:center;letter-spacing:.1em;font-weight:700"/>
-      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button>` : `<p class="small muted" style="margin:4px 0 10px">Masuk atau daftar dulu, lalu masukkan kodenya. Catatan di HP ini bisa dipindahkan ke akunmu.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>`}</div>`;
-  bindPlans(root); bindCode(root);
+      <button class="btn block" style="margin-top:10px" data-go>Aktifkan</button>` : `<p class="small muted" style="margin:4px 0 10px">Masuk atau daftar dulu, lalu masukkan kodenya. Catatan di HP ini bisa dipindahkan ke akunmu.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>`}</div>${tambahanCard()}`;
+  bindPlans(root); bindCode(root); bindTambahan(root);
 }
 function bindCode(root) {
   const go = root.querySelector('[data-go]'); if (!go) return;
-  go.onclick = async () => {
-    const code = root.querySelector('#code').value.trim().toUpperCase(); if (!code) return;
-    const { error } = await store.sb.rpc('redeem_license', { p_code: code });
-    if (error) return toast(error.message);
-    await store.refreshProfile(); toast('Lisensi aktif! ✨'); store.emit();
-  };
+  go.onclick = () => pakaiKode(root.querySelector('#code').value);
 }
 
 const BONUS_DIR = 'bonus/05a3766d7d/';

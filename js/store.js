@@ -90,6 +90,7 @@ function loadSupabaseLib() {
 /* ---------- Store ---------- */
 const listeners = new Set();
 const PROFILE_COLS = ['name', 'theme', 'home_widgets', 'onboarded', 'ibadah', 'planner'];
+const bulanIni = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7); // WIB, sama dengan server
 const pending = new Map(); // 'tabel:id' → simpanan terakhir yang masih berjalan
 const lastSaved = new Map(); // 'tabel:id' → waktu selesai simpan
 let profileJob = Promise.resolve(), profilePending = 0, profileAt = 0;
@@ -296,17 +297,31 @@ export const store = {
 
   /* ----- foto nota ----- */
   // own: foto pribadi (jurnal) disimpan di folder pengguna sendiri, bukan folder rumah tangga yang bisa dibaca pasangan
-  async saveReceipt(dataUrl, { free, own } = {}) {
+  // jatah: foto Jurnal baru, dihitung server dari folder jurnal/ (migration-tambahan.sql)
+  async saveReceipt(dataUrl, { free, own, jatah } = {}) {
     if (!free) this._guard();
+    jatah = jatah && CONFIG.FOTO_JATAH;
+    const habis = () => Object.assign(new Error('Jatah foto Jurnal bulan ini sudah habis'), { jatahHabis: true });
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
       const folder = !own && this.profile?.household_id || this.user.id;
-      const path = `${folder}/${uid()}.jpg`;
+      const path = `${folder}/${jatah ? 'jurnal/' : ''}${uid()}.jpg`;
       const { error } = await this.sb.storage.from('receipts').upload(path, blob, { contentType: 'image/jpeg' });
-      if (error) throw error; return path;
+      if (error) throw jatah && /row-level security/i.test(error.message || '') ? habis() : error; return path;
     }
+    if (jatah) { const s = await this.fotoSisa(); if (!s.gratis) throw habis(); await kv.set('foto_jurnal', { bulan: bulanIni(), n: CONFIG.FOTO_GRATIS - s.gratis + 1 }); }
     const id = uid(); await local.put('receipts', { id, dataUrl }); return 'local:' + id;
   },
+  // { gratis, tambahan } sisa foto Jurnal; null = belum diketahui (sinyal putus), server yang memutuskan saat menyimpan
+  async fotoSisa() {
+    if (!CONFIG.FOTO_JATAH) return null;
+    if (this.mode === 'cloud') { const { data, error } = await this.sb.rpc('foto_jurnal'); return error ? null : data; }
+    const k = await kv.get('foto_jurnal'); return { gratis: Math.max(0, CONFIG.FOTO_GRATIS - (k?.bulan === bulanIni() ? k.n : 0)), tambahan: 0 };
+  },
+  // Dokumen Penting: fitur tambahan sekali bayar, terpisah dari lisensi
+  // Kolomnya belum ada = migration-tambahan.sql belum jalan, kode belum bisa ditukar, jadi pembelian belum ditawarkan.
+  bisaBeliTambahan() { return !!this.profile && 'dokumen_at' in this.profile; },
+  dokumenTerbuka() { return this.mode === 'cloud' && !!this.profile?.dokumen_at; },
   async receiptUrl(path) {
     if (!path) return null;
     if (path.startsWith('local:')) return (await local.get('receipts', path.slice(6)))?.dataUrl || null;

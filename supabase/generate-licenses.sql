@@ -24,3 +24,11 @@ returning code;
 -- insert into public.licenses (code, plan, duration_days)
 -- select 'TTS-' || upper(substr(md5(random()::text),1,4)) || '-' || upper(substr(md5(random()::text),1,4)), 'voice_plus', 30
 -- from generate_series(1, 100) on conflict do nothing returning code;
+
+-- Kode DOKUMEN PENTING (sekali bayar) dan 50 FOTO JURNAL (sekali beli). Berlaku untuk semua akun.
+-- insert into public.licenses (code, plan)
+-- select 'TTD-' || upper(substr(md5(random()::text),1,4)) || '-' || upper(substr(md5(random()::text),1,4)), 'dokumen'
+-- from generate_series(1, 100) on conflict do nothing returning code;
+-- insert into public.licenses (code, plan)
+-- select 'TTF-' || upper(substr(md5(random()::text),1,4)) || '-' || upper(substr(md5(random()::text),1,4)), 'foto_50'
+-- from generate_series(1, 100) on conflict do nothing returning code;
