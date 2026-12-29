@@ -7,6 +7,7 @@ export const FOLDERS = [['Identitas', '🪪', 'KTP, KK, SIM, paspor'], ['Keluarg
   ['Rumah & Kendaraan', '🏠', 'Sertifikat, BPKB, STNK'], ['Kesehatan', '🩺', 'BPJS, hasil lab, resep'], ['Keuangan', '💳', 'Polis, kontrak, bukti bayar'], ['Lainnya', '📁', 'Dokumen lain']];
 // Angka ini juga dijaga server (migration-dokumen.sql); ubah keduanya bersamaan.
 export const MB = 1048576, MAX_FILE = 4 * MB, MAX_TOTAL = 10 * MB, MAX_PAGES = 6;
+export const BATAS = `Kapasitas ${MAX_TOTAL / MB} MB per akun, maksimal ${MAX_FILE / MB} MB per berkas`;
 
 let cache = null, owner = null;
 const bucket = () => store.sb.storage.from('documents');

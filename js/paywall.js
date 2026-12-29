@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { sheet, toast, fmtDate, esc } from './ui.js';
 import { CONFIG } from './config.js';
+import { BATAS } from './documents.js';
 
 const tgl = d => fmtDate(new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10));
 
@@ -67,7 +68,7 @@ export function accessCard() {
 /* ---------- fitur tambahan sekali bayar: Dokumen Penting & foto Jurnal ---------- */
 export const TAMBAHAN = {
   dokumen: { ikon: '🗂️', nama: 'Buka Dokumen Penting', harga: CONFIG.PRICE_DOKUMEN, ket: 'Sekali bayar, terbuka selamanya', url: CONFIG.DOKUMEN_URL, awal: 'TTD-',
-    isi: ['Simpan foto atau PDF KTP, KK, ijazah, dan BPKB', 'Rapi per folder dan bisa dicari', 'Kirim atau simpan ke HP kapan pun dibutuhkan'] },
+    isi: ['Simpan foto atau PDF KTP, KK, ijazah, dan BPKB', 'Rapi per folder dan bisa dicari', 'Kirim atau simpan ke HP kapan pun dibutuhkan', BATAS] },
   foto: { ikon: '📷', nama: `Tambah ${CONFIG.FOTO_PAKET} foto Jurnal`, harga: CONFIG.PRICE_FOTO, ket: 'Sekali beli, tanpa langganan dan tanpa masa berlaku', url: CONFIG.FOTO_URL, awal: 'TTF-',
     isi: [`${CONFIG.FOTO_GRATIS} foto gratis tetap kamu dapat setiap bulan`, 'Foto tambahan baru terpakai setelah jatah gratis habis', 'Menulis jurnal tetap bebas tanpa batas'] },
 };

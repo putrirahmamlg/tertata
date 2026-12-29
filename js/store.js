@@ -300,7 +300,7 @@ export const store = {
   // jatah: foto Jurnal baru, dihitung server dari folder jurnal/ (migration-tambahan.sql)
   async saveReceipt(dataUrl, { free, own, jatah } = {}) {
     if (!free) this._guard();
-    jatah = jatah && CONFIG.FOTO_JATAH;
+    jatah = jatah && this.jatahFoto();
     const habis = () => Object.assign(new Error('Jatah foto Jurnal bulan ini sudah habis'), { jatahHabis: true });
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
@@ -313,8 +313,10 @@ export const store = {
     const id = uid(); await local.put('receipts', { id, dataUrl }); return 'local:' + id;
   },
   // { gratis, tambahan } sisa foto Jurnal; null = belum diketahui (sinyal putus), server yang memutuskan saat menyimpan
+  // Berlaku sendiri begitu migration-tambahan.sql jalan (kolomnya ada); sebelum itu foto Jurnal belum dibatasi.
+  jatahFoto() { return this.mode === 'local' || !!this.profile && 'foto_tambahan' in this.profile; },
   async fotoSisa() {
-    if (!CONFIG.FOTO_JATAH) return null;
+    if (!this.jatahFoto()) return null;
     if (this.mode === 'cloud') { const { data, error } = await this.sb.rpc('foto_jurnal'); return error ? null : data; }
     const k = await kv.get('foto_jurnal'); return { gratis: Math.max(0, CONFIG.FOTO_GRATIS - (k?.bulan === bulanIni() ? k.n : 0)), tambahan: 0 };
   },
