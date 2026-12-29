@@ -2,7 +2,7 @@ import { store } from '../store.js';
 import { esc, topbar, toast, sheet, confirmSheet, fmtDate } from '../ui.js';
 import { tambahanPopup } from '../paywall.js';
 import { CONFIG } from '../config.js';
-import { FOLDERS, MB, MAX_TOTAL, MAX_PAGES, loadDocs, usedBytes, fmtSize, prepareFile, addDoc, updateDoc, removeDoc, fileBlob } from '../documents.js';
+import { FOLDERS, MB, MAX_FILE, MAX_TOTAL, MAX_PAGES, BATAS, loadDocs, usedBytes, fmtSize, prepareFile, addDoc, updateDoc, removeDoc, fileBlob } from '../documents.js';
 
 const S = { q: '', popup: false };
 const iconOf = f => FOLDERS.find(x => x[0] === f)?.[1] || '📁';
@@ -33,7 +33,8 @@ export async function renderDocuments(root, folderParam) {
     root.innerHTML = `<input class="input" id="q" placeholder="🔍 Cari dokumen… (mis. KTP)" value="${esc(S.q)}"/><div id="isi" style="margin-top:14px"></div>
       <div class="card" style="margin-top:14px"><div class="row between small"><span>Ruang terpakai</span><span class="muted">${used ? fmtSize(used) : '0 KB'} dari ${MAX_TOTAL / MB} MB</span></div>
         <div class="progress ${used > MAX_TOTAL * .9 ? 'warn' : ''}" style="margin-top:8px"><i style="width:${Math.min(100, used / MAX_TOTAL * 100)}%"></i></div>
-        <p class="small muted" style="margin:10px 0 0">🔒 Hanya bisa dibuka dari akunmu. Pasangan yang terhubung tidak bisa melihatnya. Tetap simpan dokumen aslinya ya.</p></div>`;
+        <p class="small muted" style="margin:10px 0 0">${BATAS}. Kalau penuh, hapus dokumen lama dulu.</p>
+        <p class="small muted" style="margin:6px 0 0">🔒 Hanya bisa dibuka dari akunmu. Pasangan yang terhubung tidak bisa melihatnya. Tetap simpan dokumen aslinya ya.</p></div>`;
     const isi = root.querySelector('#isi'), q = root.querySelector('#q');
     const draw = () => { S.q = q.value; const k = S.q.trim().toLowerCase();
       const hit = k && docs.filter(d => (d.title + ' ' + d.folder).toLowerCase().includes(k));
@@ -63,7 +64,7 @@ function openAdd(docs, folder, done) {
   sheet(`<h2>Tambah dokumen</h2>
     <label class="f">Nama dokumen</label><input class="input" id="t" maxlength="80" placeholder="mis. KTP Ayah"/>
     ${folderField(docs, folder || 'Identitas')}
-    <label class="f">Foto atau PDF (maksimal ${MAX_PAGES} halaman/berkas)</label>
+    <label class="f">Foto atau PDF (maksimal ${MAX_PAGES} berkas, ${MAX_FILE / MB} MB per berkas)</label>
     <div class="row"><label class="btn ghost sm grow">📷 Foto<input type="file" accept="image/*" capture="environment" hidden data-pick/></label><label class="btn ghost sm grow">📎 Galeri / PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-pick/></label></div>
     <div class="list" id="fl" style="margin-top:8px"></div>
     <button class="btn block" id="s" style="margin-top:16px">Simpan</button>`, (el, close) => {
