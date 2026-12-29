@@ -94,3 +94,5 @@ supabase/functions/scan-receipt            → server scan AI
 ```
 
 Keamanan: pengguna tidak bisa mengubah `plan` atau kuota sendiri karena kolom tersebut dikunci di database, dan API key Gemini hanya ada di server.
+
+**Dokumen penting:** jalankan `supabase/migration-dokumen.sql` sebelum menayangkan aplikasinya. Foto/PDF disimpan di bucket privat `documents` (10 MB per akun, 4 MB per berkas; unggahan berhenti saat total penyimpanan 800 MB). Batas di `js/documents.js` dan di SQL harus sama.

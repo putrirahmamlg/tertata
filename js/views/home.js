@@ -58,7 +58,8 @@ export function renderHome(root) {
         ${otd.map(e => `<div class="small" style="padding:4px 0">🕰️ <b>${e.date.slice(0, 4)}</b> · ${esc(e.title || (e.notes || '').slice(0, 50))}</div>`).join('')}</div>`; },
     menu: () => `<div class="section-title"><h2>Menu lainnya</h2></div><div class="grid2">
       <a class="tile" href="#/ibadah"><div class="ico">🕌</div><b>Ibadah</b><div class="small muted">Sholat, tilawah, puasa, dzikir</div></a>
-      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a></div>`,
+      <a class="tile" href="#/planner"><div class="ico">📒</div><b>Planner</b><div class="small muted">Harian, mingguan, buku catatan</div></a>
+      <a class="tile row" href="#/dokumen" style="grid-column:1/-1;display:flex"><div class="ico" style="margin:0">🗂️</div><div class="grow"><b>Dokumen penting</b><div class="small muted">KTP, KK, ijazah, sertifikat</div></div><span class="muted">›</span></a></div>`,
   };
   const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
   root.innerHTML = accessCard() + order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +

@@ -13,6 +13,7 @@ import { start as startReminders } from './reminders.js';
 import { paywall } from './paywall.js';
 import { renderSoon } from './views/soon.js';
 import { renderIbadah } from './views/ibadah.js';
+import { renderDocuments } from './views/documents.js';
 import { renderPlanner } from './views/planner.js';
 import { renderQuran, stopAudio } from './views/quran.js';
 
@@ -21,7 +22,7 @@ const routes = {
   transaksi: renderTxDetail, scan: renderScan, pengaturan: renderSettings, tema: renderTheme, widget: renderHomeWidgets,
   akun: renderAccount, 'sandi-baru': renderNewPassword, pasangan: renderCouple, lisensi: renderLicense, bonus: renderBonus,
   ibadah: renderIbadah, pengingat: renderReminders, rutin: renderRecurring,
-  planner: renderPlanner, quran: renderQuran,
+  planner: renderPlanner, quran: renderQuran, dokumen: renderDocuments,
 };
 
 const view = () => document.getElementById('view');

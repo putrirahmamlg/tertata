@@ -26,6 +26,7 @@ export const FITUR_PAKET = {
   target: ['🏦', 'Target tabungan', 'Pasang target dana darurat, liburan, atau sekolah anak, lalu lihat perlu menyisihkan berapa tiap bulan.'],
   scan: ['📷', 'Foto struk', 'Foto struknya, lalu toko, tanggal, total, dan rincian belanja terisi sendiri.'],
   suara: ['🎙', 'Catat pakai suara', 'Cukup bilang “beli seblak 20 ribu”, Tertata langsung mencatatnya.'],
+  dokumen: ['🗂️', 'Dokumen penting', 'Simpan foto atau PDF KTP, KK, ijazah, dan BPKB di satu tempat, rapi per folder.'],
   planner: ['📒', 'Planner & diary', 'To-do, kebiasaan, jadwal mingguan, diary, dan halaman tulis tangan dengan stiker.'],
 };
 export const kunciHTML = k => { const [ikon, nama, isi] = FITUR_PAKET[k];

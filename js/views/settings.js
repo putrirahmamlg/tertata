@@ -24,6 +24,7 @@ export function renderSettings(root) {
       ${row('#/bonus', '🎁', 'Bonus pembeli', '3 ebook & printable + 25 stiker eksklusif')}</div></div>
     <div class="section-title"><h3>Data</h3></div>
     <div class="card"><div class="list">
+      ${row('#/dokumen', '🗂️', 'Dokumen penting', 'KTP, KK, ijazah, sertifikat')}
       <a class="item" data-csv><div class="ico">📊</div><div class="grow"><b>Ekspor ke Excel (CSV)</b><div class="small muted">Semua transaksi</div></div></a>
       ${store.mode === 'local' ? `<a class="item" data-reset><div class="ico">🗑</div><div class="grow"><b>Hapus semua data lokal</b></div></a>` : ''}</div></div>
     <p class="center small muted" style="margin-top:24px">${CONFIG.APP_NAME} v1.0 · dibuat dengan 💗</p>`;
