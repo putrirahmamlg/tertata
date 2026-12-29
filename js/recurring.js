@@ -39,7 +39,8 @@ export async function runRecurring() {
       while (iso(d) <= today && guard++ < 400) {
         const ds = iso(d);
         if (matches(r, d) && !done.has(ds) && made < 62) {
-          await store.save('transactions', { id: await fixedId(r.id + ds), type: r.type || 'expense', amount: +r.amount, category_id: r.category_id || null, wallet_id: r.wallet_id,
+          await store.save('transactions', { id: await fixedId(r.id + ds), type: r.type || 'expense', amount: +r.amount, category_id: store.data.categories.some(c => c.id === r.category_id) ? r.category_id : null, // kategori yang sudah dihapus ditolak server
+             wallet_id: r.wallet_id,
             merchant: r.name, note: 'Tercatat otomatis (transaksi rutin)', date: ds, items: { recurring: r.id } });
           done.add(ds); made++;
         }
