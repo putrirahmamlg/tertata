@@ -13,6 +13,14 @@ export const WIDGETS = {
 };
 export const DEFAULT_WIDGETS = Object.keys(WIDGETS).map(k => ({ k, on: true }));
 
+// Kabar fitur baru di atas beranda. Hilang setelah ditutup, setelah fiturnya dibuka, atau lewat tanggal akhir.
+const KABAR = 'kabar-dokumen', sudahBaca = () => { try { return !!localStorage.getItem(KABAR); } catch { return true; } };
+const tandaiBaca = () => { try { localStorage.setItem(KABAR, '1'); } catch {} };
+const kabarCard = () => sudahBaca() || todayISO() > '2027-01-31' || store.fiturTerkunci('dokumen') ? '' : `<div class="card tint" data-kabar style="margin-bottom:14px">
+  <div class="row" style="align-items:flex-start"><div style="font-size:1.8rem">🗂️</div><div class="grow"><b>Baru: Dokumen Penting</b><p class="small muted" style="margin:4px 0 0">Foto KTP, KK, ijazah, atau BPKB sekali saja. Pas dibutuhkan, tinggal buka Tertata.</p></div>
+    <button class="btn sm ghost" data-kabar-x aria-label="Tutup kabar">✕</button></div>
+  <a class="btn sm block" style="margin-top:10px" href="#/dokumen" data-kabar-go>Simpan dokumen pertamaku</a></div>`;
+
 export function renderHome(root) {
   const p = store.profile || {};
   topbar(`<span class="small muted" style="display:block;font-family:var(--font);font-weight:500;font-size:.8rem">${longToday()}</span>${greet()}, ${esc(p.name || 'kamu')} ${store.isPremium() ? '✨' : ''}`,
@@ -62,8 +70,10 @@ export function renderHome(root) {
       <a class="tile row" href="#/dokumen" style="grid-column:1/-1;display:flex"><div class="ico" style="margin:0">🗂️</div><div class="grow"><b>Dokumen penting</b><div class="small muted">KTP, KK, ijazah, sertifikat</div></div><span class="muted">›</span></a></div>`,
   };
   const order = p.home_widgets?.length ? [...p.home_widgets, ...DEFAULT_WIDGETS.filter(d => !p.home_widgets.some(w => w.k === d.k))] : DEFAULT_WIDGETS;
-  root.innerHTML = accessCard() + order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
+  root.innerHTML = accessCard() + kabarCard() + order.filter(w => w.on && W[w.k]).map(w => W[w.k]()).join('') +
     `<p class="center" style="margin-top:22px"><a class="small" href="#/widget">✏️ Atur tampilan beranda</a></p>`;
+  root.querySelector('[data-kabar-x]')?.addEventListener('click', () => { tandaiBaca(); root.querySelector('[data-kabar]').remove(); });
+  root.querySelector('[data-kabar-go]')?.addEventListener('click', tandaiBaca);
   root.querySelectorAll('[data-hck]').forEach(b => b.onclick = async () => { const pg = getPlan(dayKey(todayISO())); pg.tasks[+b.dataset.hck].done = true; await savePlan(pg); });
   const np = root.querySelector('#np');
   if (np && ibSettings().loc) jadwalHariIni().then(j => { const n = nextPrayer(j); if (n) np.textContent = `${n.label} ${n.time} · ${fmtMins(n.mins)} lagi`; }).catch(() => (np.textContent = 'Jadwal sholat'));
