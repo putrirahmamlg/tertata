@@ -33,4 +33,6 @@ export const CONFIG = {
   FOTO_URL: 'https://pu3digital.orderhero.id/form/tertata-foto-jurnal?utm_source=aplikasi&utm_campaign=fitur-tambahan&utm_content=foto-jurnal', PRICE_FOTO: 'Rp15.000',
   // Foto Jurnal gratis per bulan, dan isi satu paket tambahan (tanpa masa berlaku)
   FOTO_GRATIS: 10, FOTO_PAKET: 50,
+  // false = jatah foto Jurnal belum berlaku (tanpa batas, tanpa tawaran). Ubah ke true hanya setelah migration-tambahan.sql jalan.
+  FOTO_JATAH: false,
 };

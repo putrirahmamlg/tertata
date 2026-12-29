@@ -300,6 +300,7 @@ export const store = {
   // jatah: foto Jurnal baru, dihitung server dari folder jurnal/ (migration-tambahan.sql)
   async saveReceipt(dataUrl, { free, own, jatah } = {}) {
     if (!free) this._guard();
+    jatah = jatah && CONFIG.FOTO_JATAH;
     const habis = () => Object.assign(new Error('Jatah foto Jurnal bulan ini sudah habis'), { jatahHabis: true });
     if (this.mode === 'cloud') {
       const blob = await (await fetch(dataUrl)).blob();
@@ -313,10 +314,13 @@ export const store = {
   },
   // { gratis, tambahan } sisa foto Jurnal; null = belum diketahui (sinyal putus), server yang memutuskan saat menyimpan
   async fotoSisa() {
+    if (!CONFIG.FOTO_JATAH) return null;
     if (this.mode === 'cloud') { const { data, error } = await this.sb.rpc('foto_jurnal'); return error ? null : data; }
     const k = await kv.get('foto_jurnal'); return { gratis: Math.max(0, CONFIG.FOTO_GRATIS - (k?.bulan === bulanIni() ? k.n : 0)), tambahan: 0 };
   },
   // Dokumen Penting: fitur tambahan sekali bayar, terpisah dari lisensi
+  // Kolomnya belum ada = migration-tambahan.sql belum jalan, kode belum bisa ditukar, jadi pembelian belum ditawarkan.
+  bisaBeliTambahan() { return !!this.profile && 'dokumen_at' in this.profile; },
   dokumenTerbuka() { return this.mode === 'cloud' && !!this.profile?.dokumen_at; },
   async receiptUrl(path) {
     if (!path) return null;

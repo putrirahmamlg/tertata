@@ -142,7 +142,7 @@ const tambahanCard = () => { if (store.mode !== 'cloud') return '';
   const baris = (k, ket, tombol) => `<div class="row" style="margin-top:12px"><div style="font-size:1.5rem">${TAMBAHAN[k].ikon}</div><div class="grow"><b>${k === 'dokumen' ? 'Dokumen Penting' : 'Foto Jurnal'}</b><div class="small muted" ${k === 'foto' ? 'data-sisa' : ''}>${ket}</div></div>${tombol}</div>`;
   return `<div class="card"><b>Fitur tambahan</b>
     ${store.dokumenTerbuka() ? baris('dokumen', 'Sudah terbuka selamanya', '<a class="btn sm ghost" href="#/dokumen">Buka</a>') : baris('dokumen', `${CONFIG.PRICE_DOKUMEN}, sekali bayar`, '<button class="btn sm" data-tambahan="dokumen">Buka kunci</button>')}
-    ${store.fiturTerkunci('planner') ? '' : baris('foto', `${CONFIG.FOTO_GRATIS} foto gratis per bulan`, '<button class="btn sm ghost" data-tambahan="foto">Tambah</button>')}</div>`; };
+    ${!CONFIG.FOTO_JATAH || store.fiturTerkunci('planner') ? '' : baris('foto', `${CONFIG.FOTO_GRATIS} foto gratis per bulan`, '<button class="btn sm ghost" data-tambahan="foto">Tambah</button>')}</div>`; };
 const bindTambahan = root => { root.querySelectorAll('[data-tambahan]').forEach(b => b.onclick = () => tambahanPopup(b.dataset.tambahan, { selesai: () => renderLicense(root) }));
   const s = root.querySelector('[data-sisa]'); if (s) store.fotoSisa().then(x => { if (x) s.textContent = `Sisa ${x.gratis} gratis bulan ini${x.tambahan ? ` + ${x.tambahan} tambahan` : ''}`; }).catch(() => {}); };
 

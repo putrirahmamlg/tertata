@@ -87,7 +87,7 @@ export function tambahanPopup(k, { selesai, sebab = '' } = {}) {
     <div class="center"><div style="font-size:2.4rem">${t.ikon}</div><h2 style="margin:4px 0 0">${t.nama}</h2>${sebab ? `<p class="small muted" style="margin:6px 0 0">${esc(sebab)}</p>` : ''}
       <div style="font-size:1.6rem;font-weight:800;margin-top:10px">${t.harga}</div><div class="small muted">${t.ket}</div></div>
     <ul class="small" style="padding-left:18px;margin:14px 0">${t.isi.map(x => `<li>${x}</li>`).join('')}</ul>
-    ${akun ? `<a class="btn block" href="${t.url}" target="_blank" rel="noopener">Beli ${t.harga}</a><p class="small muted center" style="margin:8px 0 0">Setelah bayar, kodenya dikirim ke emailmu.</p>
+    ${akun && !store.bisaBeliTambahan() ? '<p class="card tint small center" style="margin:0"><b>Pembelian segera dibuka.</b><br>Coba lagi nanti ya.</p>' : akun ? `<a class="btn block" href="${t.url}" target="_blank" rel="noopener">Beli ${t.harga}</a><p class="small muted center" style="margin:8px 0 0">Setelah bayar, kodenya dikirim ke emailmu.</p>
       <label class="f">Sudah punya kode?</label><div class="row" style="gap:8px"><input class="input grow" data-kode placeholder="${t.awal}XXXX-XXXX" autocomplete="off" style="text-transform:uppercase;margin:0"/><button class="btn" data-pakai>Aktifkan</button></div>`
     : '<p class="small muted center">Perlu akun supaya pembelianmu tersimpan. Daftarnya gratis.</p><a class="btn block" href="#/akun">Masuk / Daftar akun</a>'}
     <button class="btn line block" style="margin-top:12px" data-nanti>Nanti saja</button></div>`;
