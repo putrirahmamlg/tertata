@@ -86,6 +86,8 @@ window.addEventListener('hashchange', () => route());
   } else sessionStorage.removeItem('coba');
   if (store.mode === 'local' && (store.expired || sessionStorage.getItem('login-habis'))) { sessionStorage.removeItem('login-habis');
     location.hash = '#/akun'; setTimeout(() => toast('Masa login berakhir. Masuk lagi ya, datamu aman di akun.'), 600); }
+  const ulang = sessionStorage.getItem('mulai-awal'); if (ulang) { sessionStorage.removeItem('mulai-awal');
+    setTimeout(() => toast(ulang === 'berdua' ? 'Catatanmu sudah kosong. Dompet Bersama tetap ada.' : 'Catatanmu sudah kosong. Yuk mulai lagi 🌸'), 600); }
   applyTheme(store.profile?.theme);
   ready = true; route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
