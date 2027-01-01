@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { esc, rp, rpShort, fmtDay, fmtDate, monthLabel, topbar, sheet, toast, moneyInput, parseRp, todayISO, confirmSheet } from '../ui.js';
-import { summary, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, isOpening, openingFor, sign } from '../calc.js';
+import { summary, sisaPeriode, byCategory, budgets, dailySeries, thisMonth, shiftMonth, periodLabel, periodRange, periodOf, periodStartDay, catById, walletById, myCategories, txOf, walletsTotal, isTransfer, isOpening, openingFor, sign } from '../calc.js';
 import { uid } from '../store.js';
 import { rules as recurringRules, RFREQ, describeRule, skipRecurring } from '../recurring.js';
 import { barChart, donut } from '../charts.js';
@@ -41,10 +41,23 @@ export function groupedList(list) {
   return `<div class="list">${out}</div>`;
 }
 
+// Kartu sisa uang (Keuangan & Beranda): sisa bulan lalu ikut dihitung dan asal angkanya terlihat.
+export function sisaCard(s, { month = thisMonth(), wallet = 'all', judul = 'Sisa bulan ini' } = {}) {
+  const semua = wallet === 'all', total = walletsTotal(wallet), kini = month === thisMonth();
+  const adaTransfer = s.list.some(t => isTransfer(t) && !isOpening(t)), adaAwal = s.list.some(isOpening);
+  const baris = (l, n) => `<div class="stat-row"><span class="small">${l}</span><b>${rp(n)}</b></div>`;
+  const kaki = kini && s.sisa < 0 ? 'Minus? Mungkin uang awalmu belum dicatat. <b>Isi saldo dompet</b> ›'
+    : Math.round(total) === Math.round(s.sisa) ? (semua ? 'Lihat saldo tiap dompet ›' : 'Lihat dompet ›') : `Total saldo ${semua ? 'semua dompet' : 'dompet ini'}${kini ? '' : ' sekarang'}: <b>${rp(total)}</b> ›`;
+  return `<div class="hero"><div class="sub">${month < thisMonth() ? 'Sisa di akhir bulan' : judul}</div><div class="big">${rp(s.sisa)}</div>
+      <div class="stats">${s.carry ? baris('Sisa bulan lalu', s.carry) : ''}${s.moved ? baris(semua || !adaTransfer ? 'Saldo awal' : adaAwal ? 'Saldo awal & transfer' : 'Transfer', s.moved) : ''}
+        <div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
+      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 ${kaki}</a></div>`;
+}
+
 export function renderFinance(root) {
   topbar('Keuangan', { right: `<a class="btn sm ghost" href="#/dompet">👛 Dompet</a>` });
   const month = curMonth(); if (fState.wallet !== 'all' && !walletById(fState.wallet)) fState.wallet = 'all'; // dompetnya sudah dihapus
-  const s = summary(month, fState.wallet);
+  const s = sisaPeriode(month, fState.wallet);
   const cats = byCategory(month, fState.wallet);
   const notStarted = periodRange(month)[0] > todayISO();
   const wallets = store.data.wallets;
@@ -54,9 +67,7 @@ export function renderFinance(root) {
     ${notStarted ? `<div class="card tint" style="text-align:center;margin-bottom:12px"><b>Periode ini belum dimulai</b><p class="small muted" style="margin:4px 0 10px">Periode ${periodLabel(month)} baru mulai tanggal ${fmtDay(periodRange(month)[0])}.</p><button class="btn sm" data-now>Kembali ke periode sekarang</button></div>` : ''}
     ${wallets.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${fState.wallet === 'all' ? 'on' : ''}" data-w="all">Semua</button>
       ${wallets.map(w => `<button class="chip ${fState.wallet === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div>` : ''}
-    <div class="hero"><div class="sub">Sisa bulan ini</div><div class="big">${rp(s.net)}</div>
-      <div class="stats"><div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
-      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo ${fState.wallet === 'all' ? 'semua dompet' : 'dompet ini'}: <b>${rp(walletsTotal(fState.wallet))}</b> · termasuk sisa bulan lalu ›</a></div>
+    ${sisaCard(s, { month, wallet: fState.wallet })}
     <div class="grid2" style="margin-top:12px">
       <button class="btn" data-add>＋ Catat manual</button><a class="btn ghost" href="#/scan">${store.fiturTerkunci('scan') ? '🔒' : '📷'} Scan nota</a></div>
     <button class="btn line block" data-voice style="margin-top:8px">${store.fiturTerkunci('suara') ? '🔒' : '🎙'} Catat pakai suara</button>
@@ -102,7 +113,8 @@ function yearRecap() {
   const firstTx = store.data.transactions.reduce((a, t) => (t.date && t.date < a ? t.date : a), todayISO());
   const minYear = periodOf(firstTx).slice(0, 4);
   const months = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).filter(m => m <= now && m >= periodOf(firstTx)); // mulai dari periode transaksi pertama
-  let cum = 0; const rows = months.map(m => { const s = summary(m, fState.wallet); cum += s.net; return { m, ...s, cum }; });
+  const rows = months.map(m => { const s = sisaPeriode(m, fState.wallet); return { m, ...s, cum: s.sisa }; });
+  const bawa = rows[0]?.carry || 0, pindah = rows.reduce((a, r) => a + r.moved, 0), akhir = rows.at(-1)?.sisa || 0;
   const tot = rows.reduce((a, r) => ({ inc: a.inc + r.inc, exp: a.exp + r.exp }), { inc: 0, exp: 0 });
   const cats = {}; rows.forEach(r => r.list.forEach(t => { if (t.type === 'expense') cats[t.category_id] = (cats[t.category_id] || 0) + +t.amount; }));
   const top = Object.entries(cats).map(([id, v]) => ({ id, v, cat: catById(id) })).sort((a, b) => b.v - a.v).slice(0, 5);
@@ -110,8 +122,8 @@ function yearRecap() {
   const H = 110; const isCur = y === now.slice(0, 4);
   return `<div class="row between" style="margin:6px 0 10px"><button class="btn sm ghost" data-y="-1" ${y <= minYear ? 'disabled' : ''}>‹</button><b>Tahun ${y}</b><button class="btn sm ghost" data-y="1" ${isCur ? 'disabled' : ''}>›</button></div>
     ${!rows.length ? `<div class="empty"><div class="e">📅</div><p>Belum ada periode di tahun ${y}.</p></div>` : `
-    <div class="hero"><div class="sub">Sisa ${isCur ? 'sejak Januari sampai sekarang' : 'sepanjang ' + y}</div><div class="big">${rp(tot.inc - tot.exp)}</div>
-      <div class="stats"><div><span class="small">Total pemasukan</span><b>${rp(tot.inc)}</b></div><div><span class="small">Total pengeluaran</span><b>${rp(tot.exp)}</b></div></div>
+    <div class="hero"><div class="sub">Sisa ${isCur ? 'sampai sekarang' : 'di akhir ' + y}</div><div class="big">${rp(akhir)}</div>
+      <div class="stats">${bawa ? `<div class="stat-row"><span class="small">Sisa tahun lalu</span><b>${rp(bawa)}</b></div>` : ''}${pindah ? `<div class="stat-row"><span class="small">${fState.wallet === 'all' ? 'Saldo awal' : 'Saldo awal & transfer'}</span><b>${rp(pindah)}</b></div>` : ''}<div><span class="small">Total pemasukan</span><b>${rp(tot.inc)}</b></div><div><span class="small">Total pengeluaran</span><b>${rp(tot.exp)}</b></div></div>
       <div class="sub" style="margin-top:8px">Rata-rata pengeluaran ${rp(tot.exp / rows.length)}/bulan</div></div>
     <div class="card chart" style="margin-top:12px"><h3>Pemasukan vs pengeluaran per bulan</h3>
       <div class="row" style="align-items:flex-end;gap:2px;height:${H + 20}px;margin-top:10px">${rows.map(r => `<div class="center" data-ym="${r.m}" style="flex:1;cursor:pointer">
@@ -121,11 +133,11 @@ function yearRecap() {
         <div class="small ${r.m === now ? '' : 'muted'}" style="font-size:.65rem;${r.m === now ? 'font-weight:700' : ''}">${BLN[+r.m.slice(5) - 1]}</div></div>`).join('')}</div>
       <div class="row small muted" style="gap:14px;margin-top:8px;justify-content:center"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;background:var(--accent2,#8FB9A8)"></i> Pemasukan</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;background:var(--accent)"></i> Pengeluaran</span></div></div>
     <div class="card"><h3 style="margin-bottom:4px">Rincian per bulan</h3><p class="small muted" style="margin:0 0 8px">${S === 1 ? 'Ketuk bulan untuk melihat transaksinya.' : `Periode dimulai tanggal ${S} (tanggal gajian). Ketuk bulan untuk melihat transaksinya.`}</p>
-      <table class="items-table" style="font-size:.85rem"><tr class="muted small"><td>Bulan</td><td style="text-align:right">Masuk</td><td style="text-align:right">Keluar</td><td style="text-align:right">Sisa</td><td style="text-align:right">Kumulatif</td></tr>
+      <table class="items-table" style="font-size:.85rem"><tr class="muted small"><td>Bulan</td><td style="text-align:right">Masuk</td><td style="text-align:right">Keluar</td><td style="text-align:right">Selisih</td><td style="text-align:right">Sisa uang</td></tr>
       ${rows.map(r => `<tr data-ym="${r.m}" style="cursor:pointer"><td><b>${BLN[+r.m.slice(5) - 1]}</b>${r.m === now ? ' <span class="small muted">(berjalan)</span>' : ''}</td><td style="text-align:right">${rpShort(r.inc)}</td><td style="text-align:right">${rpShort(r.exp)}</td>
         <td style="text-align:right" class="${r.net < 0 ? 'amt out' : ''}">${r.net < 0 ? '−' : ''}${rpShort(Math.abs(r.net))}</td><td style="text-align:right" class="${r.cum < 0 ? 'amt out' : ''}"><b>${r.cum < 0 ? '−' : ''}${rpShort(Math.abs(r.cum))}</b></td></tr>`).join('')}
       <tr><td><b>Total</b></td><td style="text-align:right"><b>${rpShort(tot.inc)}</b></td><td style="text-align:right"><b>${rpShort(tot.exp)}</b></td><td colspan="2" style="text-align:right"><b>${rp(tot.inc - tot.exp)}</b></td></tr></table>
-      <p class="small muted" style="margin:8px 0 0">Kumulatif = sisa bulan itu ditambah sisa bulan-bulan sebelumnya di tahun ini. Transfer antar dompet tidak dihitung.</p></div>
+      <p class="small muted" style="margin:8px 0 0">Selisih = uang masuk dikurangi uang keluar bulan itu. Sisa uang = uang di akhir bulan, termasuk sisa bulan sebelumnya dan saldo awal.</p></div>
     ${top.length ? `<div class="card"><h3>Pengeluaran terbesar tahun ini</h3><div class="list">${top.map(x => `<div class="item" style="cursor:default"><div class="ico" style="background:${x.cat.color}22">${x.cat.icon}</div><div class="grow"><b>${esc(x.cat.name)}</b><div class="progress" style="margin-top:6px"><i style="width:${(x.v / top[0].v) * 100}%;background:${x.cat.color}"></i></div></div><div class="amt">${rpShort(x.v)}</div></div>`).join('')}</div></div>` : ''}`}`;
 }
 

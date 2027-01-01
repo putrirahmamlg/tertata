@@ -32,7 +32,7 @@ export function buildRecap({ kind = 'week', wallet = 'all', brand = true } = {})
   else {
     if (inc) L.push(`💚 Pemasukan: ${rp(inc)}`);
     L.push(`💸 Pengeluaran: ${rp(exp)}`);
-    if (inc) L.push(`🧾 Sisa: ${rp(inc - exp)}`);
+    if (inc) L.push(`🧾 Selisih masuk & keluar: ${rp(inc - exp)}`);
     L.push(`📊 Rata-rata: ${rp(exp / days)}/hari`);
     if (top.length) { L.push(''); L.push('*Pengeluaran terbesar:*'); top.forEach(([id, v], i) => { const c = catById(id); L.push(`${i + 1}. ${c.icon} ${c.name}: ${rp(v)}`); }); }
     if (month && wallet === 'all') {

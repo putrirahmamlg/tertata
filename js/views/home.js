@@ -1,9 +1,9 @@
 import { store } from '../store.js';
 import { CONFIG } from '../config.js';
 import { esc, rp, rpShort, greet, longToday, topbar } from '../ui.js';
-import { summary, budgets, txOf, thisMonth, walletsTotal } from '../calc.js';
+import { sisaPeriode, budgets, txOf, thisMonth } from '../calc.js';
 import { accessCard } from '../paywall.js';
-import { txRow } from './finance.js';
+import { txRow, sisaCard } from './finance.js';
 import { getPage as getPlan, savePage as savePlan, dayKey, upcomingYearly, onThisDay, DIARY_TAGS, diaryEntries, questionFor, letters } from '../planner.js';
 import { todayISO } from '../ui.js';
 import { getLog, sholatDone, streak, jadwalHariIni, nextPrayer, fmtMins, settings as ibSettings, SHOLAT, SURAH } from '../ibadah.js';
@@ -26,11 +26,9 @@ export function renderHome(root) {
   const p = store.profile || {};
   topbar(`<span class="small muted" style="display:block;font-family:var(--font);font-weight:500;font-size:.8rem">${longToday()}</span>${greet()}, ${esc(p.name || 'kamu')} ${store.isPremium() ? '✨' : ''}`,
     { right: `<a href="#/tema" class="btn sm ghost" aria-label="Tema">🎨</a><a href="#/pengaturan" class="btn sm ghost" aria-label="Pengaturan">⚙️</a>` });
-  const s = summary(thisMonth());
+  const s = sisaPeriode(thisMonth());
   const W = {
-    ringkasan: () => `<div class="hero"><div class="sub">Sisa uang bulan ini</div><div class="big">${rp(s.net)}</div>
-      <div class="stats"><div><span class="small">Masuk</span><b>${rp(s.inc)}</b></div><div><span class="small">Keluar</span><b>${rp(s.exp)}</b></div></div>
-      <a href="#/dompet" class="sub" style="display:block;margin-top:10px;color:inherit;text-decoration:none">👛 Total saldo semua dompet: <b>${rp(walletsTotal())}</b> · termasuk sisa bulan lalu ›</a></div>`,
+    ringkasan: () => sisaCard(s, { judul: 'Sisa uang bulan ini' }),
     aksi: () => `<div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px">
       ${[['#/scan', '📷', 'Scan'], ['#/keuangan', '➕', 'Catat'], ['#/budget', '🎯', 'Budget'], ['#/target', '🏦', 'Target']].map(([h, i, l]) =>
         `<a href="${h}" class="tile center" style="padding:10px 4px"><div style="font-size:1.4rem">${i}</div><div class="small">${l}</div></a>`).join('')}</div>`,

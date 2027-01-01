@@ -55,6 +55,7 @@ body.no-nav .bottomnav{display:none}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .stats>div{background:rgba(255,255,255,.18);border-radius:calc(var(--radius)*.6);padding:10px 12px}
 .stats b{display:block;font-size:1.05rem}
+.stats>.stat-row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}
 /* lists */
 .list{display:flex;flex-direction:column}
 .item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px dashed var(--line);cursor:pointer}

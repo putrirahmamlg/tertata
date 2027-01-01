@@ -37,6 +37,15 @@ export function summary(month = thisMonth(), wallet) {
   list.forEach(t => { if (isTransfer(t)) return; t.type === 'income' ? (inc += +t.amount) : (exp += +t.amount); });
   return { inc, exp, net: inc - exp, list };
 }
+// Uang yang dibawa dari periode sebelumnya → uang di akhir periode.
+// carry = saldo tepat sebelum periode mulai; moved = saldo awal & transfer di periode ini (bukan pemasukan/pengeluaran).
+// Selalu berlaku: sisa = carry + moved + inc - exp, dan untuk periode berjalan sama dengan saldo di menu Dompet.
+export function sisaPeriode(month = thisMonth(), wallet) {
+  const s = summary(month, wallet), mulai = periodRange(month)[0]; let carry = 0, moved = 0;
+  txOf({ wallet }).forEach(t => { if ((t.date || '') < mulai) carry += sign(t) * t.amount; });
+  s.list.forEach(t => { if (isTransfer(t)) moved += sign(t) * t.amount; });
+  return { ...s, carry, moved, sisa: carry + moved + s.net };
+}
 export function totalBalance() {
   let b = 0; store.data.transactions.forEach(t => (b += sign(t) * t.amount)); return b;
 }
