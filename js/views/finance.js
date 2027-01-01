@@ -47,7 +47,7 @@ export function sisaCard(s, { month = thisMonth(), wallet = 'all', judul = 'Sisa
   const adaTransfer = s.list.some(t => isTransfer(t) && !isOpening(t)), adaAwal = s.list.some(isOpening);
   const baris = (l, n) => `<div class="stat-row"><span class="small">${l}</span><b>${rp(n)}</b></div>`;
   const kaki = kini && s.sisa < 0 ? 'Minus? Mungkin uang awalmu belum dicatat. <b>Isi saldo dompet</b> ›'
-    : Math.round(total) === Math.round(s.sisa) ? (semua ? 'Lihat saldo tiap dompet ›' : 'Lihat dompet ›') : `Total saldo ${semua ? 'semua dompet' : 'dompet ini'}${kini ? '' : ' sekarang'}: <b>${rp(total)}</b> ›`;
+    : Math.round(total) === Math.round(s.sisa) ? (semua ? 'Lihat saldo tiap dompet ›' : 'Lihat dompet ›') : `${kini ? `Total saldo ${semua ? 'semua dompet' : 'dompet ini'}` : 'Saldo sekarang'}: <b>${rp(total)}</b> ›`;
   return `<div class="hero"><div class="sub">${month < thisMonth() ? 'Sisa di akhir bulan' : judul}</div><div class="big">${rp(s.sisa)}</div>
       <div class="stats">${s.carry ? baris('Sisa bulan lalu', s.carry) : ''}${s.moved ? baris(semua || !adaTransfer ? 'Saldo awal' : adaAwal ? 'Saldo awal & transfer' : 'Transfer', s.moved) : ''}
         <div><span class="small">Pemasukan</span><b>${rp(s.inc)}</b></div><div><span class="small">Pengeluaran</span><b>${rp(s.exp)}</b></div></div>
@@ -136,7 +136,7 @@ function yearRecap() {
       <table class="items-table" style="font-size:.85rem"><tr class="muted small"><td>Bulan</td><td style="text-align:right">Masuk</td><td style="text-align:right">Keluar</td><td style="text-align:right">Selisih</td><td style="text-align:right">Sisa uang</td></tr>
       ${rows.map(r => `<tr data-ym="${r.m}" style="cursor:pointer"><td><b>${BLN[+r.m.slice(5) - 1]}</b>${r.m === now ? ' <span class="small muted">(berjalan)</span>' : ''}</td><td style="text-align:right">${rpShort(r.inc)}</td><td style="text-align:right">${rpShort(r.exp)}</td>
         <td style="text-align:right" class="${r.net < 0 ? 'amt out' : ''}">${r.net < 0 ? '−' : ''}${rpShort(Math.abs(r.net))}</td><td style="text-align:right" class="${r.cum < 0 ? 'amt out' : ''}"><b>${r.cum < 0 ? '−' : ''}${rpShort(Math.abs(r.cum))}</b></td></tr>`).join('')}
-      <tr><td><b>Total</b></td><td style="text-align:right"><b>${rpShort(tot.inc)}</b></td><td style="text-align:right"><b>${rpShort(tot.exp)}</b></td><td colspan="2" style="text-align:right"><b>${rp(tot.inc - tot.exp)}</b></td></tr></table>
+      <tr><td><b>Total</b></td><td style="text-align:right"><b>${rpShort(tot.inc)}</b></td><td style="text-align:right"><b>${rpShort(tot.exp)}</b></td><td style="text-align:right"><b>${rpShort(tot.inc - tot.exp)}</b></td><td style="text-align:right"><b>${rpShort(akhir)}</b></td></tr></table>
       <p class="small muted" style="margin:8px 0 0">Selisih = uang masuk dikurangi uang keluar bulan itu. Sisa uang = uang di akhir bulan, termasuk sisa bulan sebelumnya dan saldo awal.</p></div>
     ${top.length ? `<div class="card"><h3>Pengeluaran terbesar tahun ini</h3><div class="list">${top.map(x => `<div class="item" style="cursor:default"><div class="ico" style="background:${x.cat.color}22">${x.cat.icon}</div><div class="grow"><b>${esc(x.cat.name)}</b><div class="progress" style="margin-top:6px"><i style="width:${(x.v / top[0].v) * 100}%;background:${x.cat.color}"></i></div></div><div class="amt">${rpShort(x.v)}</div></div>`).join('')}</div></div>` : ''}`}`;
 }
