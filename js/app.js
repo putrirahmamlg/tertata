@@ -9,6 +9,7 @@ import { renderScan } from './views/scan.js';
 import { renderSettings, renderTheme, renderHomeWidgets } from './views/settings.js';
 import { renderAccount, renderCouple, renderLicense, renderBonus, renderNewPassword } from './views/account.js';
 import { renderReminders } from './views/reminders.js';
+import { kabarTema } from './kabar-tema.js';
 import { start as startReminders } from './reminders.js';
 import { paywall } from './paywall.js';
 import { renderSoon } from './views/soon.js';
@@ -92,6 +93,6 @@ window.addEventListener('hashchange', () => route());
   await Promise.race([skinReady, new Promise(r => setTimeout(r, 1500))]); // tampilan bergambar siap sebelum halaman pertama
   ready = true; route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
-  startRecurring();
+  startRecurring(); kabarTema();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

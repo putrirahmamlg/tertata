@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { THEMES, QUIZ, quizResult, applyTheme } from '../themes.js';
 import { esc } from '../ui.js';
+import { tandaiKabarTema } from '../kabar-tema.js';
 import { CONFIG } from '../config.js';
 
 export function renderOnboarding(root) {
@@ -50,6 +51,7 @@ export function renderOnboarding(root) {
     root.querySelector('[data-skip]')?.addEventListener('click', () => { st.step = 5; draw(); });
     root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { st.theme = b.dataset.t; applyTheme({ preset: st.theme }); draw(); });
     root.querySelector('[data-finish]')?.addEventListener('click', async () => {
+      tandaiKabarTema(); // baru saja memilih tema sendiri, tidak perlu dikabari
       await store.saveProfile({ name: st.name, onboarded: true, theme: { preset: st.theme }, plan: store.profile?.plan || 'free' });
       location.hash = '#/beranda';
     });
