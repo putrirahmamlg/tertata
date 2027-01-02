@@ -1,5 +1,11 @@
 // Tema berbasis kepribadian. Tiap tema = palet + font + bentuk + pola latar.
 export const THEMES = {
+  popup: {
+    name: 'Kertas Pop-up', emoji: '🎈', vibe: 'Ceria, hidup, ikonnya bergerak',
+    bg: '#FDEEE6', surface: '#FFFAF3', surface2: '#F9E2D8', text: '#35222B', muted: '#6E5561',
+    accent: '#A93C57', accent2: '#3F8580', line: '#ECD9CF', income: '#1F7A4D', expense: '#BE3F31',
+    font: 'Plus Jakarta Sans', heading: 'Bricolage Grotesque', radius: 20, pattern: 'none', dark: false, skin: 'popup', wght: '400;500;600;700;800',
+  },
   pastel: {
     name: 'Soft Pastel', emoji: '🌸', vibe: 'Lembut, ceria, penuh perasaan',
     bg: '#FFF7F9', surface: '#FFFFFF', surface2: '#FDEEF2', text: '#4A3B40', muted: '#9B8790',
@@ -85,6 +91,18 @@ const PATTERN_CSS = (c, line) => ({
   grain: `radial-gradient(${line} 0.8px, transparent 1px) 0 0/7px 7px, radial-gradient(${line} 0.6px, transparent 0.8px) 3px 4px/11px 11px`,
 });
 
+// Tampilan dengan gambar & gerakan sendiri (mis. kertas pop-up). Berkasnya baru diunduh bila temanya dipilih.
+export let skinReady = Promise.resolve();
+function setSkin(skin, aksen) {
+  const d = document.documentElement.dataset, lama = d.skin || '';
+  aksen ? d.aksen = '1' : delete d.aksen;
+  if ((skin || '') === lama) return;
+  if (!skin) { delete d.skin; document.getElementById('skin-css')?.remove(); import('./popup.js').then(m => m.lepas()); return; }
+  d.skin = skin;
+  const css = new Promise(res => { const l = document.createElement('link'); l.id = 'skin-css'; l.rel = 'stylesheet'; l.href = 'css/popup.css'; l.onload = l.onerror = res; document.head.append(l); });
+  skinReady = Promise.all([css, import('./popup.js')]).then(([, m]) => { if (d.skin === skin) m.pasang(); }).catch(e => console.warn('tampilan', e));
+}
+
 export function applyTheme(t = {}) {
   const base = THEMES[t.preset] || THEMES.pastel;
   const th = { ...base, ...(t.accent ? { accent: t.accent } : {}), ...(t.font ? { font: t.font, heading: t.font } : {}),
@@ -98,7 +116,8 @@ export function applyTheme(t = {}) {
   set('--pattern', PATTERN_CSS(th.accent, th.line)[th.pattern] || 'none');
   set('--on-accent', isLight(th.accent) ? '#1E1E1E' : '#FFFFFF');
   document.documentElement.dataset.dark = th.dark ? '1' : '0';
-  const fams = [...new Set([th.font, th.heading])].map(f => 'family=' + f.replace(/ /g, '+') + ':wght@400;500;600;700').join('&');
+  setSkin(base.skin, !!t.accent);
+  const fams = [...new Set([th.font, th.heading])].map(f => 'family=' + f.replace(/ /g, '+') + `:wght@${th.wght || '400;500;600;700'}`).join('&');
   const link = document.getElementById('theme-font');
   const href = `https://fonts.googleapis.com/css2?${fams}&display=swap`;
   if (link && link.getAttribute('href') !== href) link.setAttribute('href', href); // font tidak dimuat ulang tiap kali data disimpan

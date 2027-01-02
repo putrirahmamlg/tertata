@@ -117,7 +117,7 @@ function editSunnah() {
   sheet('', draw);
 }
 
-function pickStatus(k, day = todayISO()) {
+export function pickStatus(k, day = todayISO()) {
   const today = day === todayISO();
   const label = SHOLAT.find(s => s[0] === k)[1]; const cur = getLog(day).sholat?.[k];
   sheet(`<h2>Sholat ${label}${today ? '' : ` <span class="small muted" style="font-weight:400">· ${esc(dayName(day))}</span>`}</h2><div class="list" style="margin-top:8px">${Object.entries(STATUS).map(([v, [i, l]]) => `<div class="item" data-v="${v}"><div class="ico">${i}</div><b class="grow">${l}</b>${cur === v ? '✓' : ''}</div>`).join('')}

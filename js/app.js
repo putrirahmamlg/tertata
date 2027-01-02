@@ -1,5 +1,5 @@
 import { store, kv } from './store.js';
-import { applyTheme } from './themes.js';
+import { applyTheme, skinReady } from './themes.js';
 import { toast, rp, esc, todayISO } from './ui.js';
 import { renderOnboarding } from './views/onboarding.js';
 import { renderHome } from './views/home.js';
@@ -89,6 +89,7 @@ window.addEventListener('hashchange', () => route());
   const ulang = sessionStorage.getItem('mulai-awal'); if (ulang) { sessionStorage.removeItem('mulai-awal');
     setTimeout(() => toast(ulang === 'berdua' ? 'Catatanmu sudah kosong. Dompet Bersama tetap ada.' : 'Catatanmu sudah kosong. Yuk mulai lagi 🌸'), 600); }
   applyTheme(store.profile?.theme);
+  await Promise.race([skinReady, new Promise(r => setTimeout(r, 1500))]); // tampilan bergambar siap sebelum halaman pertama
   ready = true; route(); if (store.loadError) return;
   startReminders().catch(e => console.warn('pengingat', e));
   startRecurring();
