@@ -18,7 +18,7 @@ html:not([data-aksen]) body[data-hal=lain]{--accent:#2d5f80}
 h1,h2,h3,.hero .big{font-weight:800;letter-spacing:-.015em}
 
 /* Ikon kertas: satu gambar untuk semua ikon */
-.kt{display:inline-block;flex:none;width:1.45em;height:1.45em;vertical-align:-.36em;background:url(../icons/kertas/ikon.webp) calc(var(--x)*100%/9) calc(var(--y)*100%/5)/1000% 600% no-repeat}
+.kt{display:inline-block;flex:none;width:1.45em;height:1.45em;vertical-align:-.36em;background:url(../icons/kertas/ikon2.webp) calc(var(--x)*100%/9) calc(var(--y)*100%/5)/1000% 600% no-repeat}
 .ico:has(>.kt){background:none!important}
 .ico{width:46px;height:46px;flex-basis:46px;position:relative}
 .ico>.kt,.ico.besar>.kt{width:46px;height:46px}
@@ -93,8 +93,15 @@ h1,h2,h3,.hero .big{font-weight:800;letter-spacing:-.015em}
 .mega::before{content:"";position:absolute;left:12px;bottom:5px;width:25px;height:25px;border-radius:50%;background:inherit}
 .m1{right:96px;top:12px;scale:.85}.m2{left:96px;top:92px;scale:.7;animation-delay:-7s}
 [data-waktu=malam] .mega{opacity:.28}
-.tokoh{position:absolute;right:10px;width:126px;bottom:92px;cursor:pointer;transform-origin:50% 100%}
-.hero:not(.lebar) .tokoh{right:4px}
+.tokoh{position:absolute;right:10px;width:126px;top:52px;cursor:pointer;transform-origin:50% 60%}
+.hero:not(.lebar) .tokoh{right:4px;margin-top:10px}
+.hero .pg~:is(div.sub,.big,.stats){pointer-events:none}
+.tokoh.berdua{display:flex;width:172px;right:0;top:66px}.tokoh.berdua .org{flex:0 0 102px}.tokoh.berdua .org+.org{margin-left:-32px;animation-delay:-1.2s}
+.org.pria .kpl{top:0;animation-delay:-1.6s}.org.pria .kd2{top:52.86%}
+.pilih-tokoh{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pilih-tokoh button{border:0;background:var(--surface);border-radius:16px;box-shadow:0 4px 0 var(--tebal);padding:10px 4px;font-size:.78rem;font-weight:700;min-height:92px}
+.pilih-tokoh span{display:flex;justify-content:center;align-items:center;height:52px;margin-bottom:4px;font-size:1.7rem}.pilih-tokoh img{width:42px;height:auto}.pilih-tokoh img+img{margin-left:-12px}
+.pilih-tokoh .on{outline:3px solid var(--accent)}
 /* Angka uang di atas kertas */
 .pg~.stats{position:relative;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:62px;gap:10px 12px}
 .pg~.stats>div{background:var(--kertas);color:var(--ink);border-radius:16px;box-shadow:0 4px 0 rgba(53,34,43,.24);padding:9px 12px}
@@ -160,7 +167,7 @@ h1,h2,h3,.hero .big{font-weight:800;letter-spacing:-.015em}
 .tile:nth-child(2n) .kt,.section-title .kt,.lima button:nth-child(2n) .kt{animation-delay:-1.7s}.tile:nth-child(3n) .kt,.lima button:nth-child(3n) .kt{animation-delay:-3.2s}
 :is(.tile,.card,.section-title,.fab,.empty,.jam) .kt:is([data-i=lonceng],[data-i=jam],[data-i=kado],[data-i=hp]){animation-name:g-bunyi}
 :is(.tile,.card,.fab) .kt:is([data-i=target],[data-i=hati],[data-i=kamera],[data-i=dzuhur],[data-i=subuh],[data-i=api]){animation-name:g-denyut}
-.tile .kt:is([data-i=celengan],[data-i=koin],[data-i=catat],[data-i=dompet]){animation-name:g-lompat}
+.tile .kt:is([data-i=toples],[data-i=koin],[data-i=catat],[data-i=dompet]){animation-name:g-lompat}
 .tile .kt[data-i=transfer]{animation-name:g-geser}
 .tile .kt[data-i=tasbih],.jam .nyala .kt{animation:g-gantung 4s ease-in-out infinite;transform-origin:50% 6%}
 @keyframes g-ayun{0%,30%,100%{transform:none}10%{transform:rotate(-7deg)}20%{transform:rotate(6deg)}}

@@ -1,12 +1,12 @@
 // Tampilan "Kertas Pop-up": ikon kertas, panggung di kartu utama, dan gerakan kecil.
 // Modul ini hanya dimuat bila tema itu dipakai. Ia menghias halaman yang sudah jadi; data dan halaman aslinya tidak diubah.
 import { store } from './store.js';
-import { esc } from './ui.js';
+import { esc, sheet } from './ui.js';
 import { SHOLAT, getLog, sholatDone } from './ibadah.js';
 import { pickStatus } from './views/ibadah.js';
 
-const IKON = 'amal amplop api ashar baju bintang buku bunga catat celengan centang dompet dzuhur film folder gembok gerigi grafik hati hp isya jam kado kakbah kamera kardus kartu koin koper lampu lentera maghrib mangkuk masjid mik motor obat orang palet perisai pesawat pin planner puzzle ransel rumah sampah struk subuh target tas tasbih toko transfer tunai ulang lonceng'.split(' ');
-const EMOJI = { '🤲': 'amal', '💝': 'amal', '💌': 'amplop', '🔥': 'api', '👗': 'baju', '✨': 'bintang', '🌟': 'bintang', '📖': 'buku', '📗': 'buku', '📚': 'buku', '🌸': 'bunga', '🌷': 'bunga', '➕': 'catat', '🏦': 'celengan', '✅': 'centang', '👛': 'dompet',
+const IKON = 'amal amplop api ashar baju bintang buku bunga catat toples centang dompet dzuhur film folder gembok gerigi grafik hati hp isya jam kado kakbah kamera kardus kartu koin koper lampu lentera maghrib mangkuk masjid mik motor obat orang palet perisai pesawat pin planner puzzle ransel rumah sampah struk subuh target tas tasbih toko transfer tunai ulang lonceng'.split(' ');
+const EMOJI = { '🤲': 'amal', '💝': 'amal', '💌': 'amplop', '🔥': 'api', '👗': 'baju', '✨': 'bintang', '🌟': 'bintang', '📖': 'buku', '📗': 'buku', '📚': 'buku', '🌸': 'bunga', '🌷': 'bunga', '➕': 'catat', '🏦': 'toples', '✅': 'centang', '👛': 'dompet',
   '☀️': 'dzuhur', '🌅': 'subuh', '🌇': 'maghrib', '🎬': 'film', '🗂️': 'folder', '📁': 'folder', '🔒': 'gembok', '⚙️': 'gerigi', '⚙︎': 'gerigi', '📊': 'grafik', '📈': 'grafik', '💑': 'hati', '💗': 'hati', '📱': 'hp', '🌙': 'isya', '⏰': 'jam', '🎁': 'kado', '🕋': 'kakbah',
   '📷': 'kamera', '📦': 'kardus', '💳': 'kartu', '💰': 'koin', '🪙': 'koin', '💼': 'koper', '💡': 'lampu', '🧠': 'lampu', '🍜': 'mangkuk', '🕌': 'masjid', '🎙': 'mik', '🛵': 'motor', '💊': 'obat', '🩺': 'obat', '👤': 'orang', '🎨': 'palet', '🛡️': 'perisai', '📤': 'pesawat',
   '📍': 'pin', '📒': 'planner', '📝': 'planner', '📅': 'ulang', '🔁': 'ulang', '🔄': 'ulang', '🧩': 'puzzle', '🎒': 'ransel', '🏠': 'rumah', '🗑️': 'sampah', '🗑': 'sampah', '🧾': 'struk', '🎯': 'target', '🛒': 'tas', '🛍️': 'tas', '📿': 'tasbih', '🏪': 'toko', '⇄': 'transfer', '💵': 'tunai', '🔔': 'lonceng' };
@@ -30,14 +30,20 @@ function gantiEmoji(root) {
 const waktu = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? 'pagi' : h >= 11 && h < 15 ? 'siang' : h >= 15 && h < 18 ? 'sore' : 'malam'; };
 const gbr = (n, k, w, h) => `<img class="${k}" src="icons/kertas/${n}.webp" width="${w}" height="${h}" alt="" decoding="async">`;
 const BUKIT = '<svg class="bukit" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path class="b1" d="M0 58C60 20 120 24 180 52S310 78 400 26V120H0Z"/><path class="b2" d="M0 92C80 56 170 74 240 84S350 74 400 62V120H0Z"/></svg>';
+// Tokoh di kartu uang. Pembeli ada laki-laki dan perempuan, jadi bawaannya berdua dan bisa diganti (ketuk tokohnya, atau di Tema & Gaya).
+const TOKOH = { berdua: 'Berdua', pria: 'Laki-laki', wanita: 'Perempuan', tanpa: 'Tanpa tokoh' };
+const tokoh = () => { const t = store.profile?.theme?.tokoh; return TOKOH[t] ? t : 'berdua'; };
+const gambarTokoh = (x, minus) => { const n = x === 'pria' ? 'suami' : 'bunda', b = x === 'pria' ? ['suami-badan', 300, 456, 206, 24] : ['bunda-badan2', 300, 450, 229, 26];
+  return minus ? `<div class="org">${gbr(`${n}-pikir`, 'bd', 300, b[2])}</div>` : `<div class="org ${x}">${gbr(b[0], 'bd', b[1], b[2])}<div class="kpl">${gbr(`${n}-kepala`, '', 200, b[3])}${gbr(`${n}-kedip`, 'kd2', 73, b[4])}</div></div>`; };
+const pilihanTokoh = () => `<div class="pilih-tokoh">${Object.entries(TOKOH).map(([k, l]) => `<button type="button" data-tokoh="${k}" class="${k === tokoh() ? 'on' : ''}" aria-pressed="${k === tokoh()}"><span>${(k === 'berdua' ? ['pria', 'wanita'] : k === 'tanpa' ? [] : [k]).map(x => gbr(x === 'pria' ? 'suami-kepala' : 'bunda-kepala', '', 200, x === 'pria' ? 206 : 229)).join('') || ikon('dzuhur')}</span>${l}</button>`).join('')}</div>`;
+const simpanTokoh = k => store.saveProfile({ theme: { preset: 'popup', ...(store.profile?.theme || {}), tokoh: k } });
 const LANGIT = { pagi: 'subuh', siang: 'dzuhur', sore: 'maghrib', malam: 'isya' };
 const mega = '<i class="mega m1"></i><i class="mega m2"></i>';
 function panggungUang(h) {
   const w = waktu(), minus = /^−/.test(h.querySelector('.big')?.textContent || '');
   h.dataset.w = w;
-  const bunda = minus ? `<div class="org">${gbr('bunda-pikir', 'bd', 300, 450)}</div>`
-    : `<div class="org bn">${gbr('bunda-badan2', 'bd', 300, 450)}<div class="kpl">${gbr('bunda-kepala', '', 200, 229)}${gbr('bunda-kedip', 'kd2', 73, 26)}</div></div>`;
-  h.prepend(keNode(`<div class="pg">${ikon(LANGIT[w] === 'subuh' || LANGIT[w] === 'maghrib' ? 'dzuhur' : LANGIT[w], 'surya')}${mega}${BUKIT}<div class="tokoh">${bunda}</div></div>`));
+  const t = tokoh(), siapa = (t === 'berdua' ? ['pria', 'wanita'] : t === 'tanpa' ? [] : [t]).map(x => gambarTokoh(x, minus)).join('');
+  h.prepend(keNode(`<div class="pg">${ikon(LANGIT[w] === 'subuh' || LANGIT[w] === 'maghrib' ? 'dzuhur' : LANGIT[w], 'surya')}${mega}${BUKIT}${siapa && `<div class="tokoh ${t}" role="button" tabindex="0" aria-label="Ganti tokoh">${siapa}</div>`}</div>`));
   h.querySelectorAll('.stats>div').forEach(d => { const l = d.querySelector('.small'); if (!l) return;
     const n = /pemasukan/i.test(l.textContent) ? 'tunai' : /pengeluaran/i.test(l.textContent) ? 'struk' : ''; if (n) { d.classList.add(n); d.prepend(keNode(ikon(n))); } });
 }
@@ -55,6 +61,7 @@ function lentera(h) {
 const WAKTU = Object.fromEntries(SHOLAT.map(([k]) => [k, k]));
 
 const HIAS = {
+  tema(v) { if (v.querySelector('.pilih-tokoh')) return; const g = v.querySelector('.theme-grid'); g?.after(keNode(`<div class="section-title"><h3>Tokoh di kartu uang</h3></div>${pilihanTokoh()}`)); },
   beranda(v) {
     const c = v.querySelector(':scope>a.card[href="#/ibadah"]');
     if (c && !c.querySelector('.lima')) { const log = getLog(); c.lastElementChild.remove(); c.classList.add('ib');
@@ -151,6 +158,8 @@ function ketuk(e) {
 }
 function klik(e) {
   const l = e.target.closest?.('[data-lt]'); if (l) { e.preventDefault(); e.stopPropagation(); return pickStatus(l.dataset.lt); } // catat sholat langsung dari Beranda / lentera
+  const p = e.target.closest?.('[data-tokoh]'); if (p) { simpanTokoh(p.dataset.tokoh); document.querySelector('.sheet-bg')?.click(); return; }
+  if (e.target.closest?.('.tokoh')) return sheet(`<h2>Siapa yang tampil di sini?</h2><p class="small muted" style="margin:4px 0 14px">Bisa diganti kapan saja di Tema & Gaya.</p>${pilihanTokoh()}`);
   const r = e.target.closest?.('.chart rect'); if (r) gelembung(r); else document.querySelector('.glm')?.remove();
 }
 
